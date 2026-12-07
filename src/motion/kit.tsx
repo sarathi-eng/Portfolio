@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
-import { C, D, EASE, FONT, SHADOW } from "./theme";
-import { clamp, lerp, type Ease } from "./ease";
+import { C, D, EASE, FONT, GRAD, SHADOW } from "./theme";
+const GRAD_BRAND = GRAD.brand;
+import { lerp, type Ease } from "./ease";
 import { arc, enter, fmt, interp, press } from "./motion";
 
 /** f = story frame (plays at authored speed). t = wall-clock seconds (ambient only). */
@@ -35,13 +36,11 @@ export function camAt(f: number, keys: CamKey[]): Cam {
 }
 
 /**
- * One camera per scene. Keyframed eased moves (never linear), motion blur proportional to camera
- * speed, and an ambient sway on top so it is never static — not even on a hold.
+ * One camera per scene. Keyframed eased moves (never linear), and an ambient sway on top so it is never static — not even on a hold.
  */
 export function Camera({ f, t, keys, children, sway = 1 }: { f: number; t: number; keys: CamKey[]; children: ReactNode; sway?: number }) {
-  const a = camAt(f, keys), p = camAt(f - 1, keys);
-  const speed = Math.hypot(a.x - p.x, a.y - p.y) + Math.abs(a.s - p.s) * 900;
-  const blur = a.b + clamp((speed - 14) * 0.12, 0, 3);
+  const a = camAt(f, keys);
+  const blur = a.b; // explicit only (zoom-through transitions) — no speed blur: it smears text and costs frames
   const sx = sway * 14 * Math.sin((t * TAU) / 13), sy = sway * 9 * Math.sin((t * TAU) / 10 + 1.3);
   const ss = 1 + sway * 0.008 * Math.sin((t * TAU) / 9);
   return (
@@ -190,5 +189,30 @@ function Hand() {
       <path d="M8.5 19 L30.2 19 L30.2 25 C30.2 31 26.5 34.5 21 34.5 L16 34.5 C12 34.5 9.6 32.4 8.4 29.4 Z" />
       <rect x="2.4" y="16.6" width="6" height="12.5" rx="3" transform="rotate(-38 5.4 22.8)" />
     </>
+  );
+}
+
+/* ---------------- search bar + key cap (intro / summary) ---------------- */
+
+export function SearchBar({ w, h = 120, text, placeholder, caret, t, icon = 72, style }: { w: number; h?: number; text: string; placeholder: string; caret: boolean; t: number; icon?: number; style?: CSSProperties }) {
+  const fs = Math.round(h * 0.36);
+  return (
+    <div style={{ width: w, height: h, borderRadius: h / 2, background: C.card, boxShadow: SHADOW.card, border: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 24, padding: `0 ${h * 0.24}px`, ...style }}>
+      <span style={{ width: icon, height: icon, borderRadius: icon * 0.28, background: GRAD_BRAND, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", ...title(icon * 0.7, 600), color: "#fff" }}>S</span>
+      <span style={{ fontFamily: FONT.display, fontSize: fs, letterSpacing: "-0.015em", color: text ? C.ink : C.faint, whiteSpace: "nowrap" }}>
+        {text || placeholder}
+        {caret && <Caret t={t} h={fs} />}
+      </span>
+    </div>
+  );
+}
+
+export function KeyCap({ f, at, label = "enter", style }: { f: number; at: number; label?: string; style?: CSSProperties }) {
+  const p = press(f, at);
+  const down = 1 - (p - 0.96) / 0.04;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 10, ...mono(20, C.ink), background: C.card, border: `1px solid ${C.lineHi}`, borderRadius: 14, padding: "10px 18px", boxShadow: `0 ${6 - 4 * down}px 0 ${C.line}`, transform: `translate3d(0,${4 * down}px,0) scale(${p})`, ...style }}>
+      {label} <span style={{ color: C.accent }}>↵</span>
+    </span>
   );
 }

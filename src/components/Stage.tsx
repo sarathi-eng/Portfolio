@@ -12,12 +12,10 @@ function canvasFor(vw: number, vh: number) {
   return { portrait, W, H, s: Math.min(vw / W, vh / H) };
 }
 
-const stepFor = (vh: number) => Math.round(vh * 0.9);
-
 /**
- * Playback, not scrubbing. Each scroll notch snaps to the next "stop"; the playhead then PLAYS
- * the film there at its authored speed (1×) — forward when you scroll down, in reverse when you
- * scroll up — speeding up only to cover long jumps. The play rate itself eases in and out, so
+ * Playback, not scrubbing. Each scroll gesture (wheel, swipe, key) advances to the next scene's hold; the playhead then
+ * PLAYS the whole scene at its authored speed (1×) — forward when you scroll down, in reverse when
+ * you scroll up — and never parks mid-scene. The play rate itself eases in and out, so
  * every start and stop is soft. An ambient clock keeps the camera alive on every hold.
  */
 export default function Stage() {
@@ -26,16 +24,48 @@ export default function Stage() {
   const [clock, setClock] = useState({ f: 0, t: 0 });
   const target = useRef(STOPS[0]);
 
+  const stopIdx = useRef(0);
+
   useEffect(() => {
     let alive = true;
-    const onScroll = () => {
-      const i = Math.round(window.scrollY / stepFor(window.innerHeight));
-      target.current = STOPS[Math.min(STOPS.length - 1, Math.max(0, i))];
+    // One gesture = one scene. Wheel/trackpad bursts (including inertia) count once; then swipe and keys.
+    const go = (d: number) => {
+      stopIdx.current = Math.min(STOPS.length - 1, Math.max(0, stopIdx.current + d));
+      target.current = STOPS[stopIdx.current];
     };
-    const onResize = () => { setVp({ vw: window.innerWidth, vh: window.innerHeight }); onScroll(); };
+    let wAcc = 0, locked = false, quiet = 0 as unknown as ReturnType<typeof setTimeout>;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      clearTimeout(quiet);
+      quiet = setTimeout(() => { locked = false; wAcc = 0; }, 240);
+      if (locked) return;
+      wAcc += e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+      if (Math.abs(wAcc) > 30) { go(Math.sign(wAcc)); locked = true; wAcc = 0; }
+    };
+    let y0: number | null = null;
+    const onTouchStart = (e: TouchEvent) => { y0 = e.touches[0].clientY; };
+    const onTouchMove = (e: TouchEvent) => { if (y0 !== null) e.preventDefault(); };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (y0 === null) return;
+      const dy = y0 - e.changedTouches[0].clientY;
+      if (Math.abs(dy) > 40) go(Math.sign(dy));
+      y0 = null;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key;
+      if (["ArrowDown", "PageDown", " "].includes(k)) { e.preventDefault(); go(1); }
+      else if (["ArrowUp", "PageUp"].includes(k)) { e.preventDefault(); go(-1); }
+      else if (k === "Home") { e.preventDefault(); go(-STOPS.length); }
+      else if (k === "End") { e.preventDefault(); go(STOPS.length); }
+    };
+    const onResize = () => setVp({ vw: window.innerWidth, vh: window.innerHeight });
     onResize();
     window.addEventListener("resize", onResize);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("keydown", onKey);
 
     // ?frame=N pins the playhead (used to render stills for review)
     const pin = Number(new URLSearchParams(window.location.search).get("frame") ?? NaN);
@@ -48,7 +78,9 @@ export default function Stage() {
       if (!Number.isNaN(pin)) { x = pin; acc = 0; }
       while (acc >= 1000 / 60) {
         const d = target.current - x, dist = Math.abs(d);
-        const want = dist < 0.5 ? 0 : Math.sign(d) * Math.max(1, dist / 150);
+        // 1× (authored speed); soft landing over the last ~20 frames; only a jump of more than a
+        // whole scene (e.g. the name button) is allowed to run faster than real time.
+        const want = dist < 0.5 ? 0 : Math.sign(d) * Math.min(Math.max(1, dist / 900), Math.max(0.12, dist / 20));
         v += (want - v) * 0.12;
         const nx = x + v;
         if (dist < 0.5 || Math.sign(target.current - nx) !== Math.sign(d)) { x = target.current; if (dist < 0.5) v *= 0.5; }
@@ -66,57 +98,41 @@ export default function Stage() {
       .then(() => {
         if (!alive) return;
         setReady(true);
-        onScroll();
         raf = requestAnimationFrame(loop);
       });
 
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      clearTimeout(quiet);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("keydown", onKey);
     };
   }, []);
 
-  const step = vp ? stepFor(vp.vh) : 800;
   const f = Math.min(TOTAL - 0.001, Math.max(0, clock.f));
-  const idx = Math.max(0, SCENES.findIndex((s) => f >= s.start && f < s.start + s.dur));
-  const scene = SCENES[idx];
+  const scene = SCENES.find((s) => f >= s.start && f < s.start + s.dur) ?? SCENES[0];
   const Scene = scene.C;
   const cv = vp ? canvasFor(vp.vw, vp.vh) : null;
-  const goScene = (i: number) => {
-    const k = STOPS.findIndex((s) => s >= SCENES[i].start);
-    window.scrollTo({ top: Math.max(0, k) * step, behavior: "smooth" });
-  };
+  const goTop = () => { stopIdx.current = 0; target.current = STOPS[0]; };
 
   return (
     <>
       <TextVersion srOnly />
-      <div style={{ position: "relative", height: vp ? (STOPS.length - 1) * step + vp.vh : "100vh" }}>
-        {STOPS.map((_, i) => <div key={i} className="snap" style={{ top: i * step }} />)}
-        <div className="stage">
+      <div style={{ position: "relative", height: "100vh" }}>
+        <div className="stage" data-f={Math.round(f)}>
           {ready && cv && (
             <>
               <div className="canvas" aria-hidden="true" style={{ width: cv.W, height: cv.H, transform: `translate(-50%,-50%) scale(${cv.s})` }}>
                 <Scene f={f - scene.start} t={clock.t} dur={scene.dur} W={cv.W} H={cv.H} portrait={cv.portrait} />
               </div>
               <header className="hud hud-top">
-                <button className="hud-name press" onClick={() => goScene(0)}>SARATHI S</button>
-                <span className="hud-chapter">{String(idx + 1).padStart(2, "0")} — {scene.label}</span>
+                <button className="hud-name press" onClick={goTop}>SARATHI S</button>
               </header>
-              <nav className="hud hud-bottom" aria-label="Chapters">
-                <div className="track">
-                  {SCENES.map((s, i) => {
-                    const p = Math.min(1, Math.max(0, (f - s.start) / s.dur));
-                    return (
-                      <button key={s.id} className={`seg press${i === idx ? " on" : ""}`} style={{ flexGrow: s.dur }} onClick={() => goScene(i)} aria-label={`Play ${s.label}`}>
-                        <span className="seg-bar"><span style={{ transform: `scaleX(${p})` }} /></span>
-                        <span className="seg-label">{s.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </nav>
             </>
           )}
         </div>
