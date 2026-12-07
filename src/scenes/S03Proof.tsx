@@ -4,9 +4,9 @@ import { Camera, Center, Counter, Kicker, body, title, type SceneProps } from "@
 import { enter, exit, rise } from "@/motion/motion";
 
 /** Proof: the four numbers that matter, counted up — never jumped. */
-export function S03Proof({ f, dur, portrait }: SceneProps) {
+export function S03Proof({ f, t, dur, portrait }: SceneProps) {
   return (
-    <Camera f={f} dur={dur}>
+    <Camera f={f} t={t} dur={dur}>
       <Center>
         <div style={{ width: portrait ? 940 : 1600, display: "flex", flexDirection: "column", gap: portrait ? 64 : 56 }}>
           <Kicker f={f} dur={dur} index="02">Proof</Kicker>

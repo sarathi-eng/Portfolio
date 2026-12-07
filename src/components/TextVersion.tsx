@@ -1,6 +1,6 @@
 import { education, experience, person, repoEngine, silas, skills, stats, summary, vidilearn } from "@/content";
 
-/** Static, fully accessible version of every fact in the film. Used for reduced motion, screen readers and crawlers. */
+/** Every fact in the film as plain text — never shown on screen; for screen readers and crawlers only. */
 export function TextVersion({ srOnly = false }: { srOnly?: boolean }) {
   return (
     <main className={srOnly ? "text-version sr-only" : "text-version"}>
@@ -69,9 +69,9 @@ export function TextVersion({ srOnly = false }: { srOnly?: boolean }) {
 
       <footer>
         <h2>Contact</h2>
-        <p><a href={`mailto:${person.email}`}>{person.email}</a></p>
+        <p><a href={`mailto:${person.email}`} tabIndex={srOnly ? -1 : undefined}>{person.email}</a></p>
         <ul className="tv-links">
-          {person.links.map((l) => <li key={l.label}><a href={l.href} target="_blank" rel="noreferrer">{l.label} — {l.handle}</a></li>)}
+          {person.links.map((l) => <li key={l.label}><a href={l.href} target="_blank" rel="noreferrer" tabIndex={srOnly ? -1 : undefined}>{l.label} — {l.handle}</a></li>)}
         </ul>
       </footer>
     </main>

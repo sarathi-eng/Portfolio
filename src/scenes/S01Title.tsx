@@ -4,15 +4,15 @@ import { Camera, Center, body, title, type SceneProps } from "@/motion/kit";
 import { enter, exit, interp, rise } from "@/motion/motion";
 
 /** Attention. Frames 0–90 autoplay on load; scroll takes over from frame 90. */
-export function S01Title({ f, dur, portrait }: SceneProps) {
+export function S01Title({ f, t, dur, portrait }: SceneProps) {
   const size = portrait ? 230 : 300;
   const letters = person.name.split("");
   const n = letters.length;
   const drift = interp(f, 90, dur, 0, -40, EASE.inOut);
   const hint = enter(f, 70, D.standard) * (1 - interp(f, 100, 140, 0, 1, EASE.in));
-  const bob = Math.sin(f / 9) * 6;
+  const bob = Math.sin(t * 4) * 6;
   return (
-    <Camera f={f} dur={dur} push={0.06}>
+    <Camera f={f} t={t} dur={dur} push={0.06}>
       <Center>
         <div style={{ width: portrait ? 940 : 1640, display: "flex", flexDirection: "column", gap: portrait ? 48 : 40 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16, fontFamily: FONT.mono, fontSize: portrait ? 26 : 24, letterSpacing: "0.08em", textTransform: "uppercase", color: C.dim, ...rise(f, { at: 6, out: dur - 20, dist: 24 }) }}>

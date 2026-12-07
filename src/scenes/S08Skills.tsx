@@ -4,10 +4,10 @@ import { Camera, Center, Kicker, title, type SceneProps } from "@/motion/kit";
 import { rise } from "@/motion/motion";
 
 /** Breadth: four groups, items staggered per column (never all at once). */
-export function S08Skills({ f, dur, portrait }: SceneProps) {
+export function S08Skills({ f, t, dur, portrait }: SceneProps) {
   const out = dur - 4;
   return (
-    <Camera f={f} dur={dur} panY={-24}>
+    <Camera f={f} t={t} dur={dur} panY={-24}>
       <Center>
         <div style={{ width: portrait ? 940 : 1700, display: "flex", flexDirection: "column", gap: portrait ? 64 : 56 }}>
           <Kicker f={f} dur={dur} index="06">Technical skills</Kicker>
