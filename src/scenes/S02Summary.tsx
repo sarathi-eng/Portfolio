@@ -5,11 +5,11 @@ import { Camera, Center, Kicker, body, type SceneProps } from "@/motion/kit";
 import { exit, interp, rise } from "@/motion/motion";
 
 /** Problem framing: what the work is, read word by word as the playhead moves. */
-export function S02Summary({ f, dur, portrait }: SceneProps) {
+export function S02Summary({ f, t, dur, portrait }: SceneProps) {
   const words = summary.statement.split(" ");
   const out = exit(f, dur, 36);
   return (
-    <Camera f={f} dur={dur} panY={-30}>
+    <Camera f={f} t={t} dur={dur} panY={-30}>
       <Center>
         <div style={{ width: portrait ? 940 : 1560, display: "flex", flexDirection: "column", gap: 56 }}>
           <Kicker f={f} dur={dur} index="01">Summary</Kicker>

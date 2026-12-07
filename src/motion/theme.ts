@@ -7,8 +7,11 @@
  *   Vidilearn precision · Benchmarks rigor · Repo engine control → relief ·
  *   Silas calm · Skills breadth · Background trust · Contact resolve.
  * Primary property: position (rise) and scale; opacity only ever rides along.
- * Signature easing: cubic-bezier(0.2, 0, 0, 1). Landings: (0.34, 1.56, 0.64, 1).
- *   Exits: ease-in, 60% of the entrance. Camera: ease-in-out only.
+ * Easing: entrances land with a slight overshoot (0.34, 1.56, 0.64, 1) over 30f;
+ *   exits ease-in over 18f (60% of the entrance). Camera: ease-in-out only, and it never
+ *   stops: an ambient sway driven by wall-clock time sits on top of the scroll-driven move.
+ * Cursor: arcs between targets (quadratic bezier), hand easing with tiny overshoot,
+ *   every click presses 1 → 0.96 → 1 over 8f.
  * Durations @60fps: quick 12f · standard 30f · slow 54f. Count-ups 60f.
  * Entrance pattern: rise 48px + fade, 3f offset per element (group stagger ≤ 30f).
  *
@@ -43,6 +46,8 @@ export const EASE = {
   out: bezier(0.16, 1, 0.3, 1),
   in: bezier(0.55, 0, 1, 0.45),
   inOut: bezier(0.65, 0, 0.35, 1),
+  /** hand travel: eases in and out, settles with a tiny overshoot */
+  hand: bezier(0.45, 0, 0.25, 1.08),
 };
 
 export const D = {

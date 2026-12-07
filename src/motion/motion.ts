@@ -13,7 +13,7 @@ export const enter = (f: number, start: number, len: number = D.standard, ease: 
   interp(f, start, start + len, 0, 1, ease);
 
 /** Exit progress 0→1 ending at `end` (ease-in, faster than entrance). */
-export const exit = (f: number, end: number, len: number = D.exit + 12) => interp(f, end - len, end, 0, 1, EASE.in);
+export const exit = (f: number, end: number, len: number = D.exit) => interp(f, end - len, end, 0, 1, EASE.in);
 
 export type RiseOpts = {
   /** frame the element starts entering */
@@ -30,11 +30,11 @@ export type RiseOpts = {
 /** Standard entrance: rise + fade in, then lift + fade out. Pure function of f. */
 export function rise(f: number, o: RiseOpts): CSSProperties {
   const dist = o.dist ?? 48;
-  const a = enter(f, o.at, o.len ?? D.standard, o.ease ?? EASE.signature);
-  const b = o.out === undefined ? 0 : exit(f, o.out, o.outLen ?? 30);
+  const a = enter(f, o.at, o.len ?? D.standard, o.ease ?? EASE.land);
+  const b = o.out === undefined ? 0 : exit(f, o.out, o.outLen ?? D.exit);
   const d = (1 - a) * dist - b * dist * 0.75;
   return {
-    opacity: clamp(Math.min(a * 1.4, 1) * (1 - b)),
+    opacity: clamp(Math.min(Math.max(a, 0) * 1.4, 1) * (1 - b)),
     transform: o.x ? `translate3d(${d}px,0,0)` : `translate3d(0,${d}px,0)`,
     willChange: "transform, opacity",
   };

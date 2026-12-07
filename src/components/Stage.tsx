@@ -1,137 +1,119 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { INTRO, SCENES, TOTAL } from "@/scenes";
-import { FPS } from "@/motion/theme";
 import { TextVersion } from "./TextVersion";
+import { PointerCursor } from "./PointerCursor";
 
-type Size = { vw: number; vh: number };
-
-/** Canvas sized from the viewport; content is laid out from the centre of a 1920-wide (or 1080-wide portrait) frame. */
-function canvasFor({ vw, vh }: Size) {
-  const portrait = vw / vh < 1;
-  const s = portrait ? Math.min(vw / 1080, vh / 1700) : Math.min(vw / 1920, vh / 1000);
-  return { portrait, s, W: vw / s, H: vh / s };
+/** Canvas is locked: 1920×1080 (1080×1920 cutdown on portrait screens), scaled to fit, positioned from the centre. */
+const LAND = { W: 1920, H: 1080 }, PORT = { W: 1080, H: 1920 };
+function canvasFor(vw: number, vh: number) {
+  const portrait = vw / vh < 0.8;
+  const { W, H } = portrait ? PORT : LAND;
+  return { portrait, W, H, s: Math.min(vw / W, vh / H) };
 }
 
 const pxPerFrame = (vh: number) => Math.max(3, vh * 0.0042);
-const tc = (f: number) => {
-  const sec = f / FPS;
-  const m = Math.floor(sec / 60), s = Math.floor(sec % 60), fr = Math.floor(f % FPS);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(fr).padStart(2, "0")}`;
-};
+
+/* Playhead spring (critically damped): moves start softly and stop softly — no linear scrubbing. */
+const K = 0.016, DAMP = 2 * Math.sqrt(K);
 
 export default function Stage() {
-  const [mode, setMode] = useState<"motion" | "text">("motion");
-  const [size, setSize] = useState<Size | null>(null);
+  const [vp, setVp] = useState<{ vw: number; vh: number } | null>(null);
   const [ready, setReady] = useState(false);
-  const [frame, setFrame] = useState(0);
+  const [clock, setClock] = useState({ f: 0, t: 0 });
   const target = useRef(INTRO);
-  const shown = useRef(0);
-  const raf = useRef(0);
-  const readyRef = useRef(false);
-
-  const tick = useCallback(() => {
-    const d = target.current - shown.current;
-    if (Math.abs(d) < 0.02) {
-      shown.current = target.current;
-      raf.current = 0;
-    } else {
-      shown.current += d * 0.12;
-      raf.current = requestAnimationFrame(tick);
-    }
-    setFrame(shown.current);
-  }, []);
-  const kick = useCallback(() => {
-    if (readyRef.current && !raf.current) raf.current = requestAnimationFrame(tick);
-  }, [tick]);
-
-  const onScroll = useCallback(() => {
-    const px = pxPerFrame(window.innerHeight);
-    const f = INTRO + window.scrollY / px;
-    target.current = Math.min(TOTAL - 0.001, Math.max(INTRO, f));
-    kick();
-  }, [kick]);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setMode("text");
-    const resize = () => {
-      setSize({ vw: window.innerWidth, vh: window.innerHeight });
-      onScroll();
+    let alive = true;
+    const onScroll = () => {
+      const f = INTRO + window.scrollY / pxPerFrame(window.innerHeight);
+      target.current = Math.min(TOTAL - 0.001, Math.max(INTRO, f));
     };
-    resize();
-    window.addEventListener("resize", resize);
+    const onResize = () => { setVp({ vw: window.innerWidth, vh: window.innerHeight }); onScroll(); };
+    onResize();
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
-    // Fonts must be in before frame 0 renders — a fallback font is a bug.
-    Promise.all([
-      document.fonts.load('650 100px "Inter Tight Variable"'),
-      document.fonts.load('400 20px "JetBrains Mono"'),
-    ])
+
+    // The loop never stops: the story frame follows scroll through a spring, and an ambient clock
+    // keeps the camera and data moving when the scroll rests. Fixed 60 Hz steps on any display.
+    let x = 0, v = 0, acc = 0, last = 0, t0 = 0, raf = 0;
+    const loop = (now: number) => {
+      if (!alive) return;
+      if (!t0) { t0 = now; last = now; }
+      acc += Math.min(100, now - last);
+      last = now;
+      while (acc >= 1000 / 60) {
+        v = v * (1 - DAMP) + (target.current - x) * K;
+        x += v;
+        acc -= 1000 / 60;
+      }
+      setClock({ f: x, t: (now - t0) / 1000 });
+      raf = requestAnimationFrame(loop);
+    };
+
+    // Load the fonts before rendering anything — a fallback font is a bug.
+    Promise.all([document.fonts.load('650 100px "Inter Tight Variable"'), document.fonts.load('400 20px "JetBrains Mono"')])
       .then(() => document.fonts.ready)
-      .finally(() => {
-        readyRef.current = true;
+      .catch(() => undefined)
+      .then(() => {
+        if (!alive) return;
         setReady(true);
         onScroll();
+        raf = requestAnimationFrame(loop);
       });
+
     return () => {
-      window.removeEventListener("resize", resize);
+      alive = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(raf.current);
     };
-  }, [onScroll]);
+  }, []);
 
-  if (mode === "text") {
-    return (
-      <>
-        <button className="hud-btn hud-fixed" onClick={() => { setMode("motion"); window.scrollTo(0, 0); }}>▶ Play motion version</button>
-        <TextVersion />
-      </>
-    );
-  }
-
-  const cv = size ? canvasFor(size) : null;
-  const px = size ? pxPerFrame(size.vh) : 4;
-  const f = Math.min(TOTAL - 0.001, Math.max(0, frame));
-  const idx = SCENES.findIndex((s) => f >= s.start && f < s.start + s.dur);
-  const scene = SCENES[idx < 0 ? SCENES.length - 1 : idx];
+  const px = vp ? pxPerFrame(vp.vh) : 4;
+  const f = Math.min(TOTAL - 0.001, Math.max(0, clock.f));
+  const idx = Math.max(0, SCENES.findIndex((s) => f >= s.start && f < s.start + s.dur));
+  const scene = SCENES[idx];
   const Scene = scene.C;
+  const cv = vp ? canvasFor(vp.vw, vp.vh) : null;
   const jump = (start: number) => window.scrollTo({ top: Math.max(0, start - INTRO) * px + 2, behavior: "smooth" });
+  const t = clock.t;
 
   return (
     <>
-      <button className="hud-btn hud-fixed" onClick={() => setMode("text")}>Text version</button>
       <TextVersion srOnly />
-      <div style={{ height: size ? (TOTAL - INTRO) * px + size.vh : "100vh" }}>
-        <div className="stage" aria-hidden="true" style={{ opacity: ready ? 1 : 0, backgroundPosition: `0 ${-f * 0.5}px` }}>
-          {cv && (
-            <div className="canvas" style={{ width: cv.W, height: cv.H, transform: `translate(-50%,-50%) scale(${cv.s})` }}>
-              <Scene f={f - scene.start} dur={scene.dur} W={cv.W} H={cv.H} portrait={cv.portrait} />
-            </div>
+      <div style={{ height: vp ? (TOTAL - INTRO) * px + vp.vh : "100vh" }}>
+        <div className="stage" style={{ backgroundPosition: `${10 * Math.sin(t * 0.45)}px ${-f * 0.35 + 8 * Math.sin(t * 0.37)}px` }}>
+          {ready && cv && (
+            <>
+              <div className="canvas" aria-hidden="true" style={{ width: cv.W, height: cv.H, transform: `translate(-50%,-50%) scale(${cv.s})` }}>
+                <Scene f={f - scene.start} t={t} dur={scene.dur} W={cv.W} H={cv.H} portrait={cv.portrait} />
+              </div>
+
+              <header className="hud hud-top">
+                <button className="hud-name press" onClick={() => jump(0)}>SARATHI S</button>
+                <span className="hud-chapter">{String(idx + 1).padStart(2, "0")} — {scene.label}</span>
+              </header>
+
+              <nav className="hud hud-bottom" aria-label="Chapters">
+                <div className="track">
+                  {SCENES.map((s, i) => {
+                    const p = Math.min(1, Math.max(0, (f - s.start) / s.dur));
+                    return (
+                      <button key={s.id} className={`seg press${i === idx ? " on" : ""}`} style={{ flexGrow: s.dur }} onClick={() => jump(s.start + (i === 0 ? 0 : 6))} aria-label={`Play from ${s.label}`}>
+                        <span className="seg-bar"><span style={{ transform: `scaleX(${p})` }} /></span>
+                        <span className="seg-label">{s.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+            </>
           )}
-
-          <header className="hud hud-top">
-            <button className="hud-name" tabIndex={-1} onClick={() => jump(0)}>SARATHI S</button>
-            <div className="hud-right">
-              <span className="hud-chapter">{scene.label}</span>
-              <span className="hud-tc">{tc(f)} <span className="hud-dim">/ {tc(TOTAL)}</span></span>
-            </div>
-          </header>
-
-          <nav className="hud hud-bottom">
-            <div className="track">
-              {SCENES.map((s, i) => {
-                const p = Math.min(1, Math.max(0, (f - s.start) / s.dur));
-                return (
-                  <button key={s.id} tabIndex={-1} className={`seg${i === idx ? " on" : ""}`} style={{ flexGrow: s.dur }} onClick={() => jump(s.start + (i === 0 ? 0 : 6))}>
-                    <span className="seg-bar"><span style={{ transform: `scaleX(${p})` }} /></span>
-                    <span className="seg-label">{s.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
         </div>
       </div>
+      {ready && <PointerCursor />}
     </>
   );
 }

@@ -12,7 +12,6 @@ button { font: inherit; }
     linear-gradient(to right, rgba(236,233,226,0.035) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(236,233,226,0.035) 1px, transparent 1px);
   background-size: 120px 120px;
-  transition: opacity 400ms cubic-bezier(0.2, 0, 0, 1);
 }
 .canvas { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
 
@@ -21,10 +20,7 @@ button { font: inherit; }
 .hud button { pointer-events: auto; }
 .hud-top { top: 0; display: flex; justify-content: space-between; align-items: center; padding: 20px clamp(16px, 3vw, 40px); }
 .hud-name { background: none; border: 0; padding: 0; color: #ECE9E2; font-family: inherit; font-size: 12px; letter-spacing: 0.14em; cursor: pointer; }
-.hud-right { display: flex; gap: 20px; align-items: center; margin-right: 128px; }
 .hud-chapter { color: #ECE9E2; text-transform: uppercase; }
-.hud-tc { font-variant-numeric: tabular-nums; }
-.hud-dim { color: #55565A; }
 .hud-bottom { bottom: 0; padding: 0 clamp(16px, 3vw, 40px) 18px; }
 .track { display: flex; gap: 4px; }
 .seg { flex: 1 1 0; min-width: 0; background: none; border: 0; padding: 10px 0 0; cursor: pointer; text-align: left; color: #55565A; font-family: inherit; font-size: 11px; letter-spacing: 0.06em; }
@@ -33,14 +29,18 @@ button { font: inherit; }
 .seg.on .seg-bar > span { background: #FF5B23; }
 .seg-label { display: block; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
 .seg.on, .seg:hover { color: #ECE9E2; }
-.hud-btn { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em; color: #ECE9E2; background: #121417; border: 1px solid #3A3E45; border-radius: 6px; padding: 7px 12px; cursor: pointer; }
-.hud-btn:hover, .hud-btn:focus-visible { border-color: #FF5B23; outline: none; }
-.hud-fixed { position: fixed; top: 13px; right: clamp(16px, 3vw, 40px); z-index: 20; }
+.hud button:focus-visible { outline: 1px solid #FF5B23; outline-offset: 4px; }
+/* every click gets a tiny press: 1 → 0.96 → 1 */
+.press { transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.press:active { transform: scale(0.96); transition-duration: 70ms; transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+
+/* ---------- custom cursor ---------- */
+.pointer { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; margin: -2px 0 0 -2px; transform-origin: 2px 2px; opacity: 0; }
+.pointer path { fill: #ECE9E2; stroke: #0B0C0E; transition: fill 160ms cubic-bezier(0.2, 0, 0, 1); }
+.pointer[data-hot="1"] path { fill: #FF5B23; }
+html.has-cursor, html.has-cursor * { cursor: none !important; }
 
 @media (max-width: 720px) {
-  .hud-chapter { display: none; }
-  .hud-right { margin-right: 140px; }
-  .hud-dim { display: none; }
   .seg-label { display: none; }
 }
 
@@ -59,5 +59,3 @@ button { font: inherit; }
 .tv-stats, .tv-links { list-style: none; padding: 0 !important; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-/* keyboard users tabbing into the hidden text version get it shown as an overlay */
-.sr-only:focus-within { position: fixed; inset: 0; width: auto; height: auto; max-width: none; margin: 0; clip: auto; white-space: normal; overflow: auto; z-index: 30; background: #0B0C0E; padding: 72px clamp(20px, 6vw, 96px); }

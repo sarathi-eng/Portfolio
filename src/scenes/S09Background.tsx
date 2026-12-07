@@ -4,12 +4,12 @@ import { Camera, Center, Kicker, body, title, type SceneProps } from "@/motion/k
 import { enter, exit, rise } from "@/motion/motion";
 
 /** Trust: where the work happens and where the foundations come from. */
-export function S09Background({ f, dur, portrait }: SceneProps) {
+export function S09Background({ f, t, dur, portrait }: SceneProps) {
   const out = dur - 4;
   const div = enter(f, 10, D.slow, EASE.out) * (1 - exit(f, out, 24));
   const meta = { fontFamily: FONT.mono, fontSize: portrait ? 24 : 20, color: C.dim, letterSpacing: "0.03em" } as const;
   return (
-    <Camera f={f} dur={dur}>
+    <Camera f={f} t={t} dur={dur}>
       <Center>
         <div style={{ width: portrait ? 940 : 1700, display: "flex", flexDirection: portrait ? "column" : "row", gap: portrait ? 80 : 100 }}>
           <section style={{ flex: 1.25, display: "flex", flexDirection: "column", gap: 26 }}>

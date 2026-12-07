@@ -14,15 +14,15 @@ const Q = { x: 0.535, y: 0.5 };
 const NEAR = POINTS.map((p, i) => ({ i, d: Math.hypot(p.tx - Q.x, p.ty - Q.y) })).sort((a, b) => a.d - b.d).slice(0, 6);
 
 /** Calm: noise settles into meaning — random vectors converge into semantic clusters. */
-export function S07Silas({ f, dur, portrait }: SceneProps) {
+export function S07Silas({ f, t, dur, portrait }: SceneProps) {
   const out = dur - 6;
   const PW = portrait ? 940 : 760, PH = portrait ? 760 : 600;
   const plotOut = exit(f, out, 36);
   const q = enter(f, 150, D.standard, EASE.land);
-  const ring = ((f - 150) % 48) / 48;
+  const ring = EASE.out((((t * 60) % 72) / 72));
 
   return (
-    <Camera f={f} dur={dur}>
+    <Camera f={f} t={t} dur={dur}>
       <Center>
         <div style={{ width: portrait ? 940 : 1700, display: "flex", flexDirection: portrait ? "column" : "row", alignItems: portrait ? "flex-start" : "center", justifyContent: "space-between", gap: portrait ? 72 : 80 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 28, maxWidth: portrait ? 940 : 820 }}>
@@ -46,7 +46,7 @@ export function S07Silas({ f, dur, portrait }: SceneProps) {
               })}
               {POINTS.map((p, i) => {
                 const t = interp(f, 36 + i * 0.4, 130 + i * 0.4, 0, 1, EASE.inOut);
-                const w = 3 * Math.sin(f / 22 + p.ph);
+                const w = 4 * Math.sin(t * 0.9 + f / 30 + p.ph);
                 const near = NEAR.some((n) => n.i === i) && f > 165;
                 return <circle key={i} cx={(p.sx + (p.tx - p.sx) * t) * PW + w} cy={(p.sy + (p.ty - p.sy) * t) * PH - w} r={near ? 6 : 4.5} fill={near ? C.ink : C.dim} opacity={0.35 + 0.65 * t} />;
               })}

@@ -4,10 +4,10 @@ import { Camera, Center, Counter, Kicker, body, title, type SceneProps } from "@
 import { enter, exit, rise } from "@/motion/motion";
 
 /** Payoff of the fix: Vidilearn measured on a dual-core laptop CPU. */
-export function S05Bench({ f, dur, portrait }: SceneProps) {
+export function S05Bench({ f, t, dur, portrait }: SceneProps) {
   const out = dur - 4;
   return (
-    <Camera f={f} dur={dur} panY={-20}>
+    <Camera f={f} t={t} dur={dur} panY={-20}>
       <Center>
         <div style={{ width: portrait ? 940 : 1700, display: "flex", flexDirection: "column", gap: portrait ? 64 : 64 }}>
           <Kicker f={f} dur={dur} index="03">Vidilearn · benchmark</Kicker>
