@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { SceneProps } from "@/motion/kit";
-import { S01Title } from "./S01Title";
+import { S01Intro } from "./S01Intro";
 import { S02Summary } from "./S02Summary";
 import { S03Proof } from "./S03Proof";
 import { S04Vidilearn } from "./S04Vidilearn";
@@ -12,33 +12,33 @@ import { S09Background } from "./S09Background";
 import { S10Contact } from "./S10Contact";
 
 /**
- * Storyboard (60 fps). Tag = attention / problem / fix / payoff.
- *  #  scene         frames      tag
- *  1  Title         0–300       attention  (0–90 autoplays on load)
- *  2  Summary       300–570     problem
- *  3  Proof         570–840     fix
- *  4  Vidilearn     840–1320    fix        (cursor ingests tabs, hesitates ~1 s)
- *  5  Benchmark     1320–1530   fix
- *  6  Repo engine   1530–2010   fix        (conflicts 0→3→0, camera pulls back on zero)
- *  7  Silas         2010–2250   fix
- *  8  Skills        2250–2490   fix
- *  9  Background    2490–2700   payoff
- * 10  Contact       2700–2900   payoff
- * Total 2900 frames = 48.3 s.
+ * Storyboard (60 fps). Tag = attention / problem / fix / payoff. `stops` = holds the playhead
+ * parks on; scrolling moves to the next/previous stop and the film plays there at authored speed.
+ *  #  shot          frames  stops      tag
+ *  1  Intro         260     200        attention  badge climbs, name lands
+ *  2  Summary       340     300        problem    prompt clicked + typed, unfolds on warm sky
+ *  3  Proof         300     230        fix        cards swing in on a lateral dolly
+ *  4  Vidilearn     640     352, 600   fix        brand mark → panel (cursor hesitates) → pipeline dolly
+ *  5  Benchmark     300     230        fix        widget, metrics fan out
+ *  6  Repo engine   520     190, 460   fix        conflicts 0→3→0, pull back on zero
+ *  7  Silas         320     250        fix        link pills → semantic clusters
+ *  8  Skills        320     250        fix        camera tracks across the window
+ *  9  Background    280     210        payoff     two documents settle
+ * 10  Contact       340     339        payoff     kinetic type → brand end card
  */
-export type Scene = { id: string; label: string; dur: number; C: ComponentType<SceneProps>; start: number };
+export type Scene = { id: string; label: string; dur: number; stops: number[]; C: ComponentType<SceneProps>; start: number };
 
 const LIST: Omit<Scene, "start">[] = [
-  { id: "title", label: "Intro", dur: 300, C: S01Title },
-  { id: "summary", label: "Summary", dur: 270, C: S02Summary },
-  { id: "proof", label: "Proof", dur: 270, C: S03Proof },
-  { id: "vidilearn", label: "Vidilearn", dur: 480, C: S04Vidilearn },
-  { id: "bench", label: "Benchmark", dur: 210, C: S05Bench },
-  { id: "repos", label: "Repo engine", dur: 480, C: S06Repos },
-  { id: "silas", label: "Silas 0.6B", dur: 240, C: S07Silas },
-  { id: "skills", label: "Skills", dur: 240, C: S08Skills },
-  { id: "background", label: "Background", dur: 210, C: S09Background },
-  { id: "contact", label: "Contact", dur: 200, C: S10Contact },
+  { id: "intro", label: "Intro", dur: 260, stops: [200], C: S01Intro },
+  { id: "summary", label: "Summary", dur: 340, stops: [300], C: S02Summary },
+  { id: "proof", label: "Proof", dur: 300, stops: [230], C: S03Proof },
+  { id: "vidilearn", label: "Vidilearn", dur: 640, stops: [352, 600], C: S04Vidilearn },
+  { id: "bench", label: "Benchmark", dur: 300, stops: [230], C: S05Bench },
+  { id: "repos", label: "Repo engine", dur: 520, stops: [190, 460], C: S06Repos },
+  { id: "silas", label: "Silas 0.6B", dur: 320, stops: [250], C: S07Silas },
+  { id: "skills", label: "Skills", dur: 320, stops: [250], C: S08Skills },
+  { id: "background", label: "Background", dur: 280, stops: [210], C: S09Background },
+  { id: "contact", label: "Contact", dur: 340, stops: [339], C: S10Contact },
 ];
 
 let acc = 0;
@@ -48,4 +48,4 @@ export const SCENES: Scene[] = LIST.map((s) => {
   return r;
 });
 export const TOTAL = acc;
-export const INTRO = 90;
+export const STOPS = SCENES.flatMap((s) => s.stops.map((l) => s.start + l));
