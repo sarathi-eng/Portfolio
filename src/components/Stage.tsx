@@ -21,6 +21,7 @@ function canvasFor(vw: number, vh: number) {
 export default function Stage() {
   const [vp, setVp] = useState<{ vw: number; vh: number } | null>(null);
   const [ready, setReady] = useState(false);
+  const [hud, setHud] = useState(true);
   const [clock, setClock] = useState({ f: 0, t: 0 });
   const target = useRef(STOPS[0]);
 
@@ -68,7 +69,12 @@ export default function Stage() {
     window.addEventListener("keydown", onKey);
 
     // ?frame=N pins the playhead (used to render stills for review)
-    const pin = Number(new URLSearchParams(window.location.search).get("frame") ?? NaN);
+    const qs = new URLSearchParams(window.location.search);
+    let pin = Number(qs.get("frame") ?? NaN);
+    // ?render=1: video export. window.__frame(n) sets the frame; the ambient clock follows it
+    // (t = n / 60) so every exported frame is deterministic.
+    const render = qs.get("render") === "1";
+    if (render) { pin = 0; (window as unknown as { __frame: (n: number) => void }).__frame = (n: number) => { pin = n; }; }
     let x = 0, v = 0, acc = 0, last = 0, t0 = 0, raf = 0;
     const loop = (now: number) => {
       if (!alive) return;
@@ -87,7 +93,7 @@ export default function Stage() {
         else x = nx;
         acc -= 1000 / 60;
       }
-      setClock({ f: x, t: (now - t0) / 1000 });
+      setClock({ f: x, t: render ? pin / 60 : (now - t0) / 1000 });
       raf = requestAnimationFrame(loop);
     };
 
@@ -98,6 +104,7 @@ export default function Stage() {
       .then(() => {
         if (!alive) return;
         setReady(true);
+        if (render) setHud(false);
         raf = requestAnimationFrame(loop);
       });
 
@@ -130,14 +137,14 @@ export default function Stage() {
               <div className="canvas" aria-hidden="true" style={{ width: cv.W, height: cv.H, transform: `translate(-50%,-50%) scale(${cv.s})` }}>
                 <Scene f={f - scene.start} t={clock.t} dur={scene.dur} W={cv.W} H={cv.H} portrait={cv.portrait} />
               </div>
-              <header className="hud hud-top">
+              {hud && <header className="hud hud-top">
                 <button className="hud-name press" onClick={goTop}>SARATHI S</button>
-              </header>
+              </header>}
             </>
           )}
         </div>
       </div>
-      {ready && <PointerCursor />}
+      {ready && hud && <PointerCursor />}
     </>
   );
 }
