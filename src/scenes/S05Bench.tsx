@@ -1,45 +1,64 @@
 import { vidilearn as V } from "@/content";
-import { C, D, EASE, FONT } from "@/motion/theme";
-import { Camera, Center, Counter, Kicker, body, title, type SceneProps } from "@/motion/kit";
-import { enter, exit, rise } from "@/motion/motion";
+import { C, EASE, FONT, GRAD } from "@/motion/theme";
+import { lerp } from "@/motion/ease";
+import { At, Backdrop, Camera, Counter, Pill, body, mono, type CamKey, type SceneProps } from "@/motion/kit";
+import { enter, focusIn } from "@/motion/motion";
 
-/** Payoff of the fix: Vidilearn measured on a dual-core laptop CPU. */
+/** Benchmark: a dark instrument widget reads 53.5 ms; the other numbers fan out around it. */
 export function S05Bench({ f, t, dur, portrait }: SceneProps) {
-  const out = dur - 4;
+  const keys: CamKey[] = [{ at: 0, s: 1.75 }, { at: 40, s: 1.7 }, { at: 150, s: 1 }, { at: dur - 36 }, { at: dur, s: 1.32, b: 18, o: 0, ease: EASE.in }];
+  const [head, ...rest] = V.bench;
+  const spots = portrait ? [[-235, -470], [235, -470], [-235, 470], [235, 470]] : [[-560, -170], [560, -170], [-560, 160], [560, 160]];
+  const pulse = 1 + 0.05 * Math.sin(t * 2.4);
   return (
-    <Camera f={f} t={t} dur={dur} panY={-20}>
-      <Center>
-        <div style={{ width: portrait ? 940 : 1700, display: "flex", flexDirection: "column", gap: portrait ? 64 : 64 }}>
-          <Kicker f={f} dur={dur} index="03">Vidilearn · benchmark</Kicker>
-          <h2 style={{ ...title(portrait ? 92 : 84), maxWidth: 1300, ...rise(f, { at: 8, out: out - 10 }) }}>
-            Benchmarked on a <span style={{ color: C.accent }}>{V.hardware}</span>.
-          </h2>
-          <div style={{ display: "grid", gridTemplateColumns: portrait ? "1fr" : "repeat(5, 1fr)", gap: portrait ? 0 : 28 }}>
-            {V.bench.map((b, i) => {
-              const at = 28 + i * 5;
-              const o = out - (V.bench.length - i) * 3;
-              const line = enter(f, at, D.slow, EASE.out) * (1 - exit(f, o, 20));
-              return (
-                <div key={b.label} style={{ display: "flex", flexDirection: portrait ? "row" : "column", justifyContent: portrait ? "space-between" : "flex-start", alignItems: portrait ? "baseline" : "flex-start", gap: 12, padding: portrait ? "26px 0" : 0, borderBottom: portrait ? `1.5px solid ${C.line}` : "none", ...rise(f, { at, out: o }) }}>
-                  {!portrait && <div style={{ width: "100%", height: 2, background: C.line }}><div style={{ height: 2, background: C.ink, transformOrigin: "0 50%", transform: `scaleX(${line})` }} /></div>}
-                  <div style={{ ...title(portrait ? 100 : 76), marginTop: portrait ? 0 : 18 }}>
-                    <Counter f={f} at={at + 4} value={b.value} decimals={b.decimals} suffix={b.suffix} />
-                  </div>
-                  <div style={{ fontFamily: FONT.mono, fontSize: portrait ? 26 : 20, color: C.dim, letterSpacing: "0.03em" }}>{b.label}</div>
+    <>
+      <Backdrop kind="paper" f={f} dur={dur} t={t} glow="#FFC4CC" />
+      <Camera f={f} t={t} keys={keys}>
+        <At y={portrait ? 0 : -10}>
+          <div style={{ position: "relative", ...focusIn(f, 0, { blur: 20, s: 0.7, y: 0, len: 36 }) }}>
+            <div style={{ position: "absolute", left: -260, top: -200, width: 820, height: 820, borderRadius: "50%", background: "radial-gradient(circle, rgba(242,86,29,0.28) 0%, transparent 60%)", transform: `scale(${pulse})` }} />
+            <div style={{ position: "relative", width: 300, height: 420, borderRadius: 72, background: C.dark, boxShadow: "0 40px 90px -30px rgba(20,10,5,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", padding: "34px 0 40px" }}>
+              <div style={{ width: 124, height: 124, borderRadius: 34, background: GRAD.brand, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ width: 52, height: 52, borderRadius: 12, background: "#fff", transform: `scale(${0.92 + 0.08 * Math.sin(t * 2.4)})` }} />
+              </div>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontFamily: FONT.display, fontWeight: 560, fontSize: 76, color: "#fff", letterSpacing: "-0.04em", lineHeight: 1 }}>
+                  <Counter f={f} at={20} value={head.value} decimals={head.decimals} suffix="" />
+                  <span style={{ fontSize: 34, color: "#FF9A6B", marginLeft: 6 }}>ms</span>
                 </div>
-              );
-            })}
+                <div style={{ ...mono(18, "#9C958C"), marginTop: 12 }}>{head.label}</div>
+              </div>
+            </div>
           </div>
-          <div style={{ display: "flex", flexDirection: portrait ? "column" : "row", gap: portrait ? 24 : 60 }}>
+        </At>
+        {rest.map((b, i) => {
+          const at = 92 + i * 6;
+          const k = enter(f, at, 36, EASE.land), kb = enter(f, at, 36, EASE.out);
+          const [x, y] = spots[i];
+          return (
+            <At key={b.label} x={lerp(x * 0.15, x, k)} y={lerp(y * 0.15, y, k)}>
+              <div style={{ opacity: Math.min(1, kb * 1.4), filter: kb < 0.97 ? `blur(${(1 - kb) * 12}px)` : undefined, transform: `scale(${0.7 + 0.3 * k})` }}>
+                <Pill style={{ padding: "18px 30px", gap: 16 }}>
+                  <span style={{ fontFamily: FONT.display, fontWeight: 580, fontSize: 40, letterSpacing: "-0.03em" }}>
+                    <Counter f={f} at={at + 6} value={b.value} decimals={b.decimals} suffix={b.suffix} />
+                  </span>
+                  <span style={mono(18)}>{b.label}</span>
+                </Pill>
+              </div>
+            </At>
+          );
+        })}
+        <At y={portrait ? 700 : 360}>
+          <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 14, alignItems: "center", width: portrait ? 940 : 1400 }}>
+            <p style={{ fontFamily: FONT.display, fontWeight: 520, fontSize: portrait ? 40 : 36, color: C.ink, letterSpacing: "-0.02em", margin: 0, ...focusIn(f, 128, { blur: 10 }) }}>
+              Benchmarked on a <span style={{ color: C.accent }}>{V.hardware}</span>
+            </p>
             {V.hardening.map((h, i) => (
-              <p key={h} style={{ ...body(portrait ? 30 : 24), flex: 1, display: "flex", gap: 16, ...rise(f, { at: 96 + i * 6, out: out - 2 }) }}>
-                <span style={{ color: C.accent, fontFamily: FONT.mono }}>→</span>
-                {h}
-              </p>
+              <p key={h} style={{ ...body(portrait ? 24 : 22), ...focusIn(f, 142 + i * 6, { blur: 8, y: 14 }) }}>{h}</p>
             ))}
           </div>
-        </div>
-      </Center>
-    </Camera>
+        </At>
+      </Camera>
+    </>
   );
 }

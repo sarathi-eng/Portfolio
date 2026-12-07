@@ -72,3 +72,28 @@ export function arc(t: number, x0: number, y0: number, x1: number, y1: number, b
   const u = 1 - t;
   return { x: u * u * x0 + 2 * u * t * cx + t * t * x1, y: u * u * y0 + 2 * u * t * cy + t * t * y1 };
 }
+
+/** Cinematic entrance: focus-pull from blur, scale up, slight overshoot. Optional exit (faster). */
+export function focusIn(
+  f: number, at: number,
+  o: { len?: number; blur?: number; s?: number; y?: number; x?: number; out?: number; outLen?: number } = {},
+): CSSProperties {
+  const len = o.len ?? D.standard;
+  const a = enter(f, at, len, EASE.land);
+  const ab = enter(f, at, len, EASE.out);
+  const b = o.out === undefined ? 0 : exit(f, o.out, o.outLen ?? D.exit);
+  const blurMax = o.blur ?? 12;
+  const blur = (1 - ab) * blurMax + b * blurMax;
+  const s = lerp(o.s ?? 0.94, 1, a) * (1 + b * 0.06);
+  return {
+    opacity: clamp(ab * 1.3) * (1 - b),
+    filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
+    transform: `translate3d(${(1 - a) * (o.x ?? 0)}px,${(1 - a) * (o.y ?? 24) - b * 24}px,0) scale(${s})`,
+  };
+}
+
+/** Typed text: characters appear one every `fpc` frames from `at`. */
+export function typed(text: string, f: number, at: number, fpc = 1.6) {
+  const n = clamp(Math.floor((f - at) / fpc), 0, text.length);
+  return text.slice(0, n);
+}
