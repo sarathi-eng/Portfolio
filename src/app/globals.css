@@ -15,22 +15,19 @@ button { font: inherit; }
 .hud button { pointer-events: auto; }
 .hud-top { top: 0; display: flex; justify-content: space-between; align-items: center; padding: 20px clamp(16px, 3vw, 40px); }
 .hud-name { background: none; border: 0; padding: 0; color: #161412; font-family: inherit; font-size: 12px; letter-spacing: 0.14em; cursor: pointer; }
-/* autoscroll dial */
-.dial { position: absolute; z-index: 6; top: 10px; right: clamp(8px, 2.4vw, 32px); padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; opacity: 0; transform: scale(0.6) rotate(-40deg); pointer-events: none; transition: opacity 500ms cubic-bezier(0.2,0,0,1), transform 700ms cubic-bezier(0.34,1.56,0.64,1); -webkit-tap-highlight-color: transparent; }
-.dial[data-show="1"] { opacity: 1; transform: none; pointer-events: auto; }
-.dial[data-show="1"]:active { transform: scale(0.96); transition-duration: 90ms; }
-.dial:focus-visible { outline: 1px solid #F2561D; outline-offset: 2px; }
-.dial svg { display: block; overflow: visible; filter: drop-shadow(0 10px 18px rgba(60,35,15,0.16)); }
-.dial-track { fill: rgba(255,255,255,0.72); stroke: #E8E3DC; stroke-width: 1.5; }
-.dial-progress { fill: none; stroke: #F2561D; stroke-width: 2.5; stroke-linecap: round; }
-.dial-tick { fill: #D8D1C7; }
-.dial-tick.on { fill: #F2561D; }
-.dial-text { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8.6px; font-weight: 500; fill: #161412; }
-.dial[data-auto="0"] .dial-text { fill: #6E6862; }
-.dial-core { fill: #161412; transition: fill 240ms ease; }
-.dial[data-auto="1"] .dial-core { fill: #F2561D; }
-.dial-icon { fill: #fff; stroke: #fff; stroke-width: 0.6; }
-@media (max-width: 640px) { .dial { top: 4px; transform-origin: 100% 0; } .dial[data-show="1"] { transform: scale(0.82); } }
+.hud-auto { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 16px 0 6px; border-radius: 999px; border: 1px solid #E8E3DC; background: rgba(255,255,255,0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #161412; font-family: inherit; font-size: 11px; letter-spacing: 0.14em; cursor: pointer; box-shadow: 0 10px 24px -16px rgba(60,35,15,0.45); }
+.hud-auto { opacity: 0; transform: translate3d(0,-8px,0); pointer-events: none !important; transition: opacity 420ms cubic-bezier(0.2,0,0,1), transform 520ms cubic-bezier(0.34,1.56,0.64,1); }
+.hud-auto[data-show="1"] { opacity: 1; transform: none; pointer-events: auto !important; }
+.hud-auto[data-show="1"]:active { transform: scale(0.96); }
+/* kinetic typography label */
+.kt { position: relative; display: inline-flex; height: 1.25em; line-height: 1.25em; overflow: hidden; }
+.kt-old { position: absolute; left: 0; top: 0; display: inline-flex; }
+.kt-cell { display: inline-block; height: 1.25em; overflow: hidden; will-change: transform; }
+.kt-col { display: flex; flex-direction: column; will-change: transform; }
+.kt-col > span { display: block; height: 1.25em; white-space: pre; }
+.hud-auto:hover { border-color: #D8D1C7; }
+.hud-auto-icon { width: 24px; height: 24px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #161412; fill: #fff; }
+.hud-auto[aria-pressed="true"] .hud-auto-icon { background: #F2561D; }
 .hud button:focus-visible { outline: 1px solid #F2561D; outline-offset: 4px; }
 /* every click gets a tiny press: 1 → 0.96 → 1 */
 .press { transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1); }
