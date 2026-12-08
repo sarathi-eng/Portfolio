@@ -4,10 +4,10 @@ import { At, Backdrop, Camera, Chip, body, focus, mono, title, type CamKey, type
 import { enter, focusIn } from "@/motion/motion";
 import { CONFLICT, CRON, DIFF_AT, DISPATCH, ARRIVE, ZERO, Repo3D } from "./Repo3D";
 
-/* The engine is the core; 18 repos orbit it in 3D (three.js), synced by packets along the spokes.
-   Three collide — the core counts the open conflicts. It isolates the diff, then sends a subagent
-   down each spoke; each repo merges green. At zero a green wave clears the ring and the 3D camera
-   cranes up. Drag to orbit, hover a repo to lift it; the pointer adds parallax. */
+/* Merge river (three.js): 18 repo branches flow into one `main` trunk. Three strands collide and
+   knot — main counts the open conflicts. The engine boxes the knot (isolated diff), sends a
+   subagent down each knotted strand; each unties and merges green. At zero a green pulse runs down
+   main and the 3D camera rises. Drag to orbit, hover a repo to light its branch. */
 function geo(portrait: boolean) {
   return portrait
     ? { rc: { x: 0, y: -380 }, r: 350, ry: 370, core: 230, col: { x: 0, y: 470, w: 940 }, cw: 1040, ch: 940 }
