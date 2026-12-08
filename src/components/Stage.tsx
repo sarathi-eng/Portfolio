@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SCENES, STOPS, TOTAL } from "@/scenes";
 import { TextVersion } from "./TextVersion";
 import { PointerCursor } from "./PointerCursor";
-import { KineticLabel } from "./KineticLabel";
+import { AutoDial } from "./AutoDial";
 
 /** Canvas is locked: 1920×1080 (1080×1920 cutdown on portrait screens), scaled to fit, positioned from the centre. */
 function canvasFor(vw: number, vh: number) {
@@ -38,6 +38,8 @@ function at(m: ScrollMap, y: number) {
   return { f: k[k.length - 1].f, hold: true };
 }
 
+const TICKS = STOPS.map((v) => (v - STOPS[0]) / (STOPS[STOPS.length - 1] - STOPS[0]));
+
 /* Auto-play: plays the story at 1.3× its authored speed and rests READ seconds on every hold. */
 const AUTO_RATE = 1.3, READ = 2;
 /* Manual scroll: the playhead eases toward the scroll position (TAU ms) but never runs faster
@@ -48,8 +50,8 @@ const TAU = 45, MAX_RATE = 3 / SLOW, BIG_JUMP = 400;
 /**
  * Scroll-driven website. The opening plays by itself on load (S → search bar → URL → name).
  * After that the page scroll IS the timeline, 1:1 with no added easing: scroll down plays
- * forward, scroll up plays in reverse, at exactly the speed you scroll. The Auto-play button
- * scrolls the page for you; any wheel, touch or key stops it.
+ * forward, scroll up plays in reverse. Autoscroll starts by itself after the opening; the
+ * moment the reader scrolls (wheel, touch or keys) it pauses and they drive. The dial resumes.
  */
 export default function Stage() {
   const [vp, setVp] = useState<{ vw: number; vh: number } | null>(null);
@@ -60,7 +62,7 @@ export default function Stage() {
   const [introDone, setIntroDone] = useState(false);
   const map = useRef<ScrollMap | null>(null);
   const autoRef = useRef({ on: false, y: 0 });
-  const hoverAt = useRef(-100);
+  const touched = useRef(false); // the reader has scrolled by hand at least once
 
   const setAutoOn = (on: boolean) => {
     autoRef.current.on = on;
@@ -88,7 +90,7 @@ export default function Stage() {
     window.scrollTo(0, 0);
 
     // the reader takes over: any manual scroll input stops auto-play
-    const stop = () => { if (autoRef.current.on) setAutoOn(false); };
+    const stop = () => { touched.current = true; if (autoRef.current.on) setAutoOn(false); };
     const onKey = (e: KeyboardEvent) => { if (!(e.target as Element)?.closest?.("button")) stop(); };
     window.addEventListener("wheel", stop, { passive: true });
     window.addEventListener("touchstart", stop, { passive: true });
@@ -112,7 +114,10 @@ export default function Stage() {
         const want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20));
         v += (want - v) * (1 - Math.pow(0.88, k));
         x = Math.min(STOPS[0], x + v * k);
-        if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; autoRef.current.y = window.scrollY; setIntroDone(true); }
+        if (STOPS[0] - x < 0.5) {
+          x = STOPS[0]; intro = false; v = 0; autoRef.current.y = window.scrollY; setIntroDone(true);
+          if (!touched.current) setAutoOn(true); // autoscroll starts by itself unless the reader already took over
+        }
       } else {
         const A = autoRef.current;
         if (A.on) {
@@ -162,6 +167,8 @@ export default function Stage() {
   const cv = vp ? canvasFor(vp.vw, vp.vh) : null;
   const goTop = () => { setAutoOn(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const atEnd = map.current ? clock.f >= map.current.knots[map.current.knots.length - 1].f - 0.5 : false;
+  const last = STOPS[STOPS.length - 1];
+  const progress = (f - STOPS[0]) / (last - STOPS[0]);
   const toggleAuto = () => {
     if (auto) return setAutoOn(false);
     if (atEnd) window.scrollTo(0, 0); // replay from the top
@@ -180,15 +187,8 @@ export default function Stage() {
               </div>
               <header className="hud hud-top">
                 <button className="hud-name press" onClick={goTop}>SARATHI S</button>
-                <button className="hud-auto" data-show={introDone ? "1" : "0"} tabIndex={introDone ? 0 : -1} onClick={toggleAuto} aria-pressed={auto} aria-label={auto ? "Pause autoscroll" : atEnd ? "Replay autoscroll" : "Autoscroll"} onPointerEnter={() => { hoverAt.current = clock.t; }}>
-                  <span className="hud-auto-icon" aria-hidden="true">
-                    {auto
-                      ? <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1" width="2.4" height="8" rx="0.8" /><rect x="6.1" y="1" width="2.4" height="8" rx="0.8" /></svg>
-                      : <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.2 1.2 L8.6 5 L2.2 8.8 Z" /></svg>}
-                  </span>
-                  <KineticLabel text={auto ? "PAUSE" : atEnd ? "REPLAY" : "AUTOSCROLL"} t={clock.t} active={auto} hoverAt={hoverAt.current} />
-                </button>
               </header>
+              <AutoDial t={clock.t} progress={progress} ticks={TICKS} auto={auto} atEnd={atEnd} show={introDone} onClick={toggleAuto} />
             </>
           )}
         </div>
