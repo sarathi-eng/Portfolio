@@ -15,6 +15,11 @@ button { font: inherit; }
 .hud button { pointer-events: auto; }
 .hud-top { top: 0; display: flex; justify-content: space-between; align-items: center; padding: 20px clamp(16px, 3vw, 40px); }
 .hud-name { background: none; border: 0; padding: 0; color: #161412; font-family: inherit; font-size: 12px; letter-spacing: 0.14em; cursor: pointer; }
+.hud-auto { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid #E8E3DC; background: rgba(255,255,255,0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #161412; font-family: inherit; font-size: 11px; letter-spacing: 0.14em; cursor: pointer; box-shadow: 0 10px 24px -16px rgba(60,35,15,0.45); }
+.hud-auto:hover { border-color: #D8D1C7; }
+.hud-auto-icon { width: 24px; height: 24px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #161412; fill: #fff; }
+.hud-auto[aria-pressed="true"] .hud-auto-icon { background: #F2561D; }
+.hud-auto-rate { color: #8A847C; padding-left: 10px; border-left: 1px solid #E8E3DC; }
 .hud button:focus-visible { outline: 1px solid #F2561D; outline-offset: 4px; }
 /* every click gets a tiny press: 1 → 0.96 → 1 */
 .press { transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1); }
