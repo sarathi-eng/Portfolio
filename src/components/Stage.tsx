@@ -14,7 +14,7 @@ function canvasFor(vw: number, vh: number) {
 
 /* Scroll map: native page scroll drives the playhead. Between holds, PX scroll pixels = 1 frame;
  * at every scene's hold the frame stays put for HOLD px so you can read before it moves on. */
-const PX = 4, HOLD = 520;
+const PX = 10, HOLD = 700;
 const KNOTS: { y: number; f: number }[] = (() => {
   const k = [{ y: 0, f: STOPS[0] }, { y: HOLD, f: STOPS[0] }];
   for (let i = 1; i < STOPS.length; i++) {
@@ -54,25 +54,29 @@ export default function Stage() {
 
     // ?frame=N pins the playhead (used to render stills for review)
     const pin = Number(new URLSearchParams(window.location.search).get("frame") ?? NaN);
-    let x = 0, v = 0, acc = 0, last = 0, t0 = 0, raf = 0, intro = true;
+    let x = 0, v = 0, last = 0, t0 = 0, raf = 0, intro = true;
+    // Frame-rate independent: every display refresh (60/120/144 Hz) advances the playhead by real
+    // elapsed time, so nothing stutters on high-refresh screens.
     const loop = (now: number) => {
       if (!alive) return;
       if (!t0) { t0 = now; last = now; }
-      acc += Math.min(100, now - last);
+      const dt = Math.min(50, now - last);
       last = now;
-      if (!Number.isNaN(pin)) { x = pin; acc = 0; intro = false; }
-      while (acc >= 1000 / 60) {
-        if (intro) {
-          // the opening plays at its authored speed (1×) with a soft landing on its hold
-          const d = STOPS[0] - x;
-          const want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20));
-          v += (want - v) * 0.12;
-          x = Math.min(STOPS[0], x + v);
-          if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; }
-        } else {
-          x += (frameAt(window.scrollY) - x) * 0.14;
-        }
-        acc -= 1000 / 60;
+      if (!Number.isNaN(pin)) { x = pin; intro = false; }
+      else if (intro) {
+        // the opening plays at its authored speed (1×) with a soft landing on its hold
+        const k = dt / (1000 / 60);
+        const d = STOPS[0] - x;
+        const want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20));
+        v += (want - v) * (1 - Math.pow(0.88, k));
+        x = Math.min(STOPS[0], x + v * k);
+        if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; }
+      } else {
+        // follow the scroll with a ~40 ms time constant: no perceptible lag, but wheel notches
+        // are smoothed into motion instead of jumping
+        const target = frameAt(window.scrollY);
+        x += (target - x) * (1 - Math.exp(-dt / 40));
+        if (Math.abs(target - x) < 0.01) x = target;
       }
       setClock({ f: x, t: (now - t0) / 1000 });
       raf = requestAnimationFrame(loop);

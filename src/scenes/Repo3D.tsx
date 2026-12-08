@@ -103,7 +103,10 @@ function cam3(f: number) {
 }
 
 const DEG = Math.PI / 180;
-const col = (h: string) => new THREE.Color(h);
+const COLS = new Map<string, THREE.Color>();
+/** cached colour lookup (returns a fresh copy only where it gets mutated) */
+const col = (h: string) => { let c = COLS.get(h); if (!c) { c = new THREE.Color(h); COLS.set(h, c); } return c; };
+const RAY = new THREE.Raycaster(), NDC = new THREE.Vector2();
 const STRAND = "#CFC6BA";
 const STC: Record<St, string> = { ok: STRAND, conflict: C.err, diff: C.err, resolving: C.accent, merged: C.ok };
 
@@ -280,9 +283,8 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
     // hover a repo → light its whole branch
     let hover = -1;
     if (Math.abs(u.nx) <= 1 && Math.abs(u.ny) <= 1 && !u.drag) {
-      const rc = new THREE.Raycaster();
-      rc.setFromCamera(new THREE.Vector2(u.nx, u.ny), W3.camera);
-      const hit = rc.intersectObjects(W3.nodes.flatMap((n) => [n.box, n.tube]), false)[0];
+      RAY.setFromCamera(NDC.set(u.nx, u.ny), W3.camera);
+      const hit = RAY.intersectObjects(W3.nodes.flatMap((n) => [n.box, n.tube]), false)[0];
       if (hit) hover = W3.nodes.findIndex((n) => n.box === hit.object || n.tube === hit.object);
     }
     if (wrapRef.current) wrapRef.current.style.cursor = u.drag ? "grabbing" : hover >= 0 ? "pointer" : "grab";
@@ -305,7 +307,7 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
       n.tube.geometry.setDrawRange(0, Math.floor(grow * SEG) * RAD * 6);
       n.tube.visible = grow > 0.002;
       const lit = hover === i;
-      const tint = col(STC[st]);
+      const tint = col(STC[st]).clone();
       if (st === "ok" && clear > 0) tint.lerp(col(C.ok), 0.45 * clear);
       n.tube.material.color.copy(lit ? col(C.ink) : tint);
       n.tube.material.emissive.copy(st === "ok" ? col("#000000") : col(STC[st])).multiplyScalar(st === "diff" ? 0.25 + 0.2 * Math.abs(Math.sin(f * 0.25)) : 0.2);
