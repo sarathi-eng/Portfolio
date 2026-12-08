@@ -12,11 +12,11 @@ function canvasFor(vw: number, vh: number) {
   return { portrait, W, H, s: Math.min(vw / W, vh / H) };
 }
 
-/* Scroll map, sized to the viewport like normal page sections: PX = vh/200, so a 300-frame
- * scene plays over ~1.5 screens of scroll, then holds still for half a screen so you can read. */
+/* Scroll map, sized to the viewport: PX = vh/120, so a 300-frame scene plays over ~2.5 screens
+ * of scroll (one wheel notch ≈ 13 frames), then holds still for 0.6 screen so you can read. */
 type ScrollMap = { knots: { y: number; f: number }[]; px: number; hold: number; h: number };
 function buildMap(vh: number): ScrollMap {
-  const px = vh / 200, hold = vh * 0.5;
+  const px = vh / 120, hold = vh * 0.6;
   const knots = [{ y: 0, f: STOPS[0] }, { y: hold, f: STOPS[0] }];
   for (let i = 1; i < STOPS.length; i++) {
     const y = knots[knots.length - 1].y + (STOPS[i] - STOPS[i - 1]) * px;
@@ -35,8 +35,12 @@ function at(m: ScrollMap, y: number) {
   return { f: k[k.length - 1].f, hold: true };
 }
 
-/* Auto-play: plays the story at 1.5× its authored speed and rests READ seconds on every hold. */
-const AUTO_RATE = 1.5, READ = 3;
+/* Auto-play: plays the story at 1.3× its authored speed and rests READ seconds on every hold. */
+const AUTO_RATE = 1.3, READ = 2;
+/* Manual scroll: the playhead eases toward the scroll position (TAU ms) but never runs faster
+ * than MAX_RATE × authored speed, so a hard flick or trackpad fling can't race through a scene.
+ * A jump of more than ~a scene (Home/End, the name button) eases there in well under a second. */
+const TAU = 45, MAX_RATE = 3, BIG_JUMP = 400;
 
 /**
  * Scroll-driven website. The opening plays by itself on load (S → search bar → URL → name).
@@ -50,6 +54,7 @@ export default function Stage() {
   const [clock, setClock] = useState({ f: 0, t: 0 });
   const [auto, setAuto] = useState(false);
   const [scrollH, setScrollH] = useState(0);
+  const [introDone, setIntroDone] = useState(false);
   const map = useRef<ScrollMap | null>(null);
   const autoRef = useRef({ on: false, y: 0 });
 
@@ -95,7 +100,7 @@ export default function Stage() {
       const dt = Math.min(50, now - last);
       last = now;
       const m = map.current!;
-      if (!Number.isNaN(pin)) { x = pin; intro = false; }
+      if (!Number.isNaN(pin)) { x = pin; if (intro) { intro = false; setIntroDone(true); } }
       else if (intro) {
         // the opening plays at its authored speed (1×) with a soft landing on its hold
         const k = dt / (1000 / 60);
@@ -103,7 +108,7 @@ export default function Stage() {
         const want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20));
         v += (want - v) * (1 - Math.pow(0.88, k));
         x = Math.min(STOPS[0], x + v * k);
-        if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; autoRef.current.y = window.scrollY; }
+        if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; autoRef.current.y = window.scrollY; setIntroDone(true); }
       } else {
         const A = autoRef.current;
         if (A.on) {
@@ -114,7 +119,14 @@ export default function Stage() {
           window.scrollTo(0, A.y);
           if (A.y >= m.h) setAutoOn(false);
         }
-        x = at(m, A.on ? A.y : window.scrollY).f; // 1:1 with the scroll, no lag
+        if (A.on) x = at(m, A.y).f; // auto-play already runs at a fixed, readable rate
+        else {
+          const target = at(m, window.scrollY).f, d = target - x;
+          let step = d * (1 - Math.exp(-dt / TAU));
+          const cap = Math.max(MAX_RATE * 60 * (dt / 1000), Math.abs(d) > BIG_JUMP ? (Math.abs(d) * dt) / 320 : 0);
+          step = Math.max(-cap, Math.min(cap, step));
+          x = Math.abs(d) < 0.02 ? target : x + step;
+        }
       }
       setClock({ f: x, t: (now - t0) / 1000 });
       raf = requestAnimationFrame(loop);
@@ -164,14 +176,13 @@ export default function Stage() {
               </div>
               <header className="hud hud-top">
                 <button className="hud-name press" onClick={goTop}>SARATHI S</button>
-                <button className="hud-auto press" onClick={toggleAuto} aria-pressed={auto} aria-label={auto ? "Pause auto-play" : "Auto-play at 1.5x speed"}>
+                <button className="hud-auto" data-show={introDone ? "1" : "0"} tabIndex={introDone ? 0 : -1} onClick={toggleAuto} aria-pressed={auto} aria-label={auto ? "Pause auto-play" : "Auto-play"}>
                   <span className="hud-auto-icon" aria-hidden="true">
                     {auto
                       ? <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1" width="2.4" height="8" rx="0.8" /><rect x="6.1" y="1" width="2.4" height="8" rx="0.8" /></svg>
                       : <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.2 1.2 L8.6 5 L2.2 8.8 Z" /></svg>}
                   </span>
                   <span>{auto ? "PAUSE" : atEnd ? "REPLAY" : "AUTO-PLAY"}</span>
-                  <span className="hud-auto-rate">1.5×</span>
                 </button>
               </header>
             </>

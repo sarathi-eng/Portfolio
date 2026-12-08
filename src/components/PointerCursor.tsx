@@ -3,8 +3,9 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Custom mouse cursor (fine pointers only). Follows the hand through a spring — never linear —
- * and gives every click a tiny press. Hidden on touch devices.
+ * Custom mouse cursor (fine pointers only). Moves 1:1 with the mouse at the system cursor's own
+ * speed (drawn on the pointer event itself, no smoothing), and gives every click a tiny press.
+ * Hidden on touch devices.
  */
 export function PointerCursor() {
   const el = useRef<HTMLDivElement>(null);
@@ -12,32 +13,32 @@ export function PointerCursor() {
   useEffect(() => {
     if (!window.matchMedia("(pointer: fine)").matches) return;
     document.documentElement.classList.add("has-cursor");
-    let tx = -100, ty = -100, x = -100, y = -100, vx = 0, vy = 0, seen = false, raf = 0;
-    let pressT = -1, hot = false;
-    const K = 0.22, D = 2 * Math.sqrt(K) * 0.85; // slight underdamping: settles with a tiny overshoot
+    let x = -100, y = -100, s = 1, seen = false, raf = 0, pressT = -1;
+    const draw = () => { if (el.current) el.current.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`; };
     const move = (e: PointerEvent) => {
-      tx = e.clientX; ty = e.clientY;
-      if (!seen) { x = tx; y = ty; seen = true; }
-      hot = !!(e.target as Element | null)?.closest?.("a,button");
-    };
-    const down = () => { pressT = 0; };
-    const leave = () => { seen = false; tx = ty = x = y = -100; };
-    const loop = () => {
-      vx = vx * (1 - D) + (tx - x) * K; vy = vy * (1 - D) + (ty - y) * K;
-      x += vx; y += vy;
-      let s = 1;
-      if (pressT >= 0) { pressT += 1; s = 1 - 0.12 * Math.sin(Math.PI * Math.min(1, pressT / 8)); if (pressT >= 8) pressT = -1; }
+      x = e.clientX; y = e.clientY;
       if (el.current) {
-        el.current.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
-        el.current.style.opacity = seen ? "1" : "0";
-        el.current.dataset.hot = hot ? "1" : "0";
+        el.current.style.opacity = "1";
+        el.current.dataset.hot = (e.target as Element | null)?.closest?.("a,button") ? "1" : "0";
       }
-      raf = requestAnimationFrame(loop);
+      seen = true;
+      draw();
+    };
+    const down = () => { pressT = 0; if (!raf) raf = requestAnimationFrame(loop); };
+    const leave = () => { seen = false; if (el.current) el.current.style.opacity = "0"; };
+    // only animates the click press; position is never delayed by a frame loop
+    const loop = () => {
+      raf = 0;
+      if (pressT < 0) return;
+      pressT += 1;
+      s = 1 - 0.12 * Math.sin(Math.PI * Math.min(1, pressT / 8));
+      if (pressT >= 8) { pressT = -1; s = 1; }
+      if (seen) draw();
+      if (pressT >= 0) raf = requestAnimationFrame(loop);
     };
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerdown", down);
     document.addEventListener("pointerleave", leave);
-    raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", move);
