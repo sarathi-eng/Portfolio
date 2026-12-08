@@ -12,10 +12,10 @@ function canvasFor(vw: number, vh: number) {
   return { portrait, W, H, s: Math.min(vw / W, vh / H) };
 }
 
-/* Scroll map, sized to the viewport: PX = 1.3 × vh/120, so a 300-frame scene plays over ~3.25
- * screens of scroll (one wheel notch ≈ 10 frames), then holds still for 0.6 screen to read. */
-/** Manual scroll speed divisor: 1.3 → the story moves 1.3× slower per pixel scrolled. */
-const SLOW = 1.3;
+/* Scroll map, sized to the viewport: PX = SLOW × vh/120, so with SLOW 4.3 a 300-frame scene plays
+ * over ~10.75 screens of scroll (one wheel notch ≈ 3 frames), then holds still for 0.6 screen. */
+/** Manual scroll speed divisor: the story moves SLOW× slower per pixel scrolled (1.3 + 3.0). */
+const SLOW = 4.3;
 type ScrollMap = { knots: { y: number; f: number }[]; px: number; hold: number; h: number };
 function buildMap(vh: number): ScrollMap {
   const px = (vh / 120) * SLOW, hold = vh * 0.6;
