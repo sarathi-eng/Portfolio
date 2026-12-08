@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SCENES, STOPS, TOTAL } from "@/scenes";
 import { TextVersion } from "./TextVersion";
 import { PointerCursor } from "./PointerCursor";
+import { KineticLabel } from "./KineticLabel";
 
 /** Canvas is locked: 1920×1080 (1080×1920 cutdown on portrait screens), scaled to fit, positioned from the centre. */
 function canvasFor(vw: number, vh: number) {
@@ -12,10 +13,10 @@ function canvasFor(vw: number, vh: number) {
   return { portrait, W, H, s: Math.min(vw / W, vh / H) };
 }
 
-/* Scroll map, sized to the viewport: PX = SLOW × vh/120, so with SLOW 4.3 a 300-frame scene plays
- * over ~10.75 screens of scroll (one wheel notch ≈ 3 frames), then holds still for 0.6 screen. */
-/** Manual scroll speed divisor: the story moves SLOW× slower per pixel scrolled (1.3 + 3.0). */
-const SLOW = 4.3;
+/* Scroll map, sized to the viewport: PX = SLOW × vh/120, so with SLOW 3.7 a 300-frame scene plays
+ * over ~9.25 screens of scroll (one wheel notch ≈ 3.5 frames), then holds still for 0.6 screen. */
+/** Manual scroll speed divisor: the story moves SLOW× slower per pixel scrolled. */
+const SLOW = 3.7;
 type ScrollMap = { knots: { y: number; f: number }[]; px: number; hold: number; h: number };
 function buildMap(vh: number): ScrollMap {
   const px = (vh / 120) * SLOW, hold = vh * 0.6;
@@ -59,6 +60,7 @@ export default function Stage() {
   const [introDone, setIntroDone] = useState(false);
   const map = useRef<ScrollMap | null>(null);
   const autoRef = useRef({ on: false, y: 0 });
+  const hoverAt = useRef(-100);
 
   const setAutoOn = (on: boolean) => {
     autoRef.current.on = on;
@@ -178,13 +180,13 @@ export default function Stage() {
               </div>
               <header className="hud hud-top">
                 <button className="hud-name press" onClick={goTop}>SARATHI S</button>
-                <button className="hud-auto" data-show={introDone ? "1" : "0"} tabIndex={introDone ? 0 : -1} onClick={toggleAuto} aria-pressed={auto} aria-label={auto ? "Pause auto-play" : "Auto-play"}>
+                <button className="hud-auto" data-show={introDone ? "1" : "0"} tabIndex={introDone ? 0 : -1} onClick={toggleAuto} aria-pressed={auto} aria-label={auto ? "Pause autoscroll" : atEnd ? "Replay autoscroll" : "Autoscroll"} onPointerEnter={() => { hoverAt.current = clock.t; }}>
                   <span className="hud-auto-icon" aria-hidden="true">
                     {auto
                       ? <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1" width="2.4" height="8" rx="0.8" /><rect x="6.1" y="1" width="2.4" height="8" rx="0.8" /></svg>
                       : <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.2 1.2 L8.6 5 L2.2 8.8 Z" /></svg>}
                   </span>
-                  <span>{auto ? "PAUSE" : atEnd ? "REPLAY" : "AUTO-PLAY"}</span>
+                  <KineticLabel text={auto ? "PAUSE" : atEnd ? "REPLAY" : "AUTOSCROLL"} t={clock.t} active={auto} hoverAt={hoverAt.current} />
                 </button>
               </header>
             </>

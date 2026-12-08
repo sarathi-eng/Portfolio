@@ -19,6 +19,12 @@ button { font: inherit; }
 .hud-auto { opacity: 0; transform: translate3d(0,-8px,0); pointer-events: none !important; transition: opacity 420ms cubic-bezier(0.2,0,0,1), transform 520ms cubic-bezier(0.34,1.56,0.64,1); }
 .hud-auto[data-show="1"] { opacity: 1; transform: none; pointer-events: auto !important; }
 .hud-auto[data-show="1"]:active { transform: scale(0.96); }
+/* kinetic typography label */
+.kt { position: relative; display: inline-flex; height: 1.25em; line-height: 1.25em; overflow: hidden; }
+.kt-old { position: absolute; left: 0; top: 0; display: inline-flex; }
+.kt-cell { display: inline-block; height: 1.25em; overflow: hidden; will-change: transform; }
+.kt-col { display: flex; flex-direction: column; will-change: transform; }
+.kt-col > span { display: block; height: 1.25em; white-space: pre; }
 .hud-auto:hover { border-color: #D8D1C7; }
 .hud-auto-icon { width: 24px; height: 24px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #161412; fill: #fff; }
 .hud-auto[aria-pressed="true"] .hud-auto-icon { background: #F2561D; }
