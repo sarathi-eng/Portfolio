@@ -12,11 +12,13 @@ function canvasFor(vw: number, vh: number) {
   return { portrait, W, H, s: Math.min(vw / W, vh / H) };
 }
 
-/* Scroll map, sized to the viewport: PX = vh/120, so a 300-frame scene plays over ~2.5 screens
- * of scroll (one wheel notch ≈ 13 frames), then holds still for 0.6 screen so you can read. */
+/* Scroll map, sized to the viewport: PX = 1.3 × vh/120, so a 300-frame scene plays over ~3.25
+ * screens of scroll (one wheel notch ≈ 10 frames), then holds still for 0.6 screen to read. */
+/** Manual scroll speed divisor: 1.3 → the story moves 1.3× slower per pixel scrolled. */
+const SLOW = 1.3;
 type ScrollMap = { knots: { y: number; f: number }[]; px: number; hold: number; h: number };
 function buildMap(vh: number): ScrollMap {
-  const px = vh / 120, hold = vh * 0.6;
+  const px = (vh / 120) * SLOW, hold = vh * 0.6;
   const knots = [{ y: 0, f: STOPS[0] }, { y: hold, f: STOPS[0] }];
   for (let i = 1; i < STOPS.length; i++) {
     const y = knots[knots.length - 1].y + (STOPS[i] - STOPS[i - 1]) * px;
@@ -40,7 +42,7 @@ const AUTO_RATE = 1.3, READ = 2;
 /* Manual scroll: the playhead eases toward the scroll position (TAU ms) but never runs faster
  * than MAX_RATE × authored speed, so a hard flick or trackpad fling can't race through a scene.
  * A jump of more than ~a scene (Home/End, the name button) eases there in well under a second. */
-const TAU = 45, MAX_RATE = 3, BIG_JUMP = 400;
+const TAU = 45, MAX_RATE = 3 / SLOW, BIG_JUMP = 400;
 
 /**
  * Scroll-driven website. The opening plays by itself on load (S → search bar → URL → name).
