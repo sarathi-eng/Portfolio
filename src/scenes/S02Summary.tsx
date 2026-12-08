@@ -128,11 +128,11 @@ export function S02Summary({ f, t, dur, portrait }: SceneProps) {
 
         {/* how it runs */}
         <At x={L.end.x} y={L.end.y}>
-          <Node w={endW} style={{ ...focusIn(f, END, { blur: 12, x: V ? 0 : -40, y: V ? -30 : 0 }), background: C.dark, border: `1px solid ${C.dark}` }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, ...mono(16, "rgba(255,255,255,0.6)") }}>
+          <Node w={endW} style={{ ...focusIn(f, END, { blur: 12, x: V ? 0 : -40, y: V ? -30 : 0 }), background: "#fff", border: `1.5px solid ${C.line}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, ...mono(16) }}>
               <span style={{ width: 10, height: 10, borderRadius: 10, background: C.ok, boxShadow: `0 0 0 ${4 + 3 * Math.sin(t * 4)}px rgba(23,149,90,0.25)` }} /> live
             </div>
-            <div style={{ fontFamily: FONT.display, fontSize: 34, fontWeight: 560, letterSpacing: "-0.025em", color: "#fff", marginTop: 6 }}>running unattended</div>
+            <div style={{ fontFamily: FONT.display, fontSize: 34, fontWeight: 560, letterSpacing: "-0.025em", color: C.ink, marginTop: 6 }}>running unattended</div>
           </Node>
         </At>
 
