@@ -38,7 +38,13 @@ function at(m: ScrollMap, y: number) {
   return { f: k[k.length - 1].f, hold: true };
 }
 
-const TICKS = STOPS.map((v) => (v - STOPS[0]) / (STOPS[STOPS.length - 1] - STOPS[0]));
+/* dial ticks: one per scene, evenly spaced; progress moves through each scene's equal slice */
+const TICKS = STOPS.map((_, i) => i / (STOPS.length - 1));
+function dialProgress(f: number) {
+  if (f <= STOPS[0]) return 0;
+  for (let i = 1; i < STOPS.length; i++) if (f < STOPS[i]) return (i - 1 + (f - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1])) / (STOPS.length - 1);
+  return 1;
+}
 
 /* Auto-play: plays the story at 1.3× its authored speed and rests READ seconds on every hold. */
 const AUTO_RATE = 1.3, READ = 2;
@@ -167,8 +173,7 @@ export default function Stage() {
   const cv = vp ? canvasFor(vp.vw, vp.vh) : null;
   const goTop = () => { setAutoOn(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const atEnd = map.current ? clock.f >= map.current.knots[map.current.knots.length - 1].f - 0.5 : false;
-  const last = STOPS[STOPS.length - 1];
-  const progress = (f - STOPS[0]) / (last - STOPS[0]);
+  const progress = dialProgress(f);
   const toggleAuto = () => {
     if (auto) return setAutoOn(false);
     if (atEnd) window.scrollTo(0, 0); // replay from the top

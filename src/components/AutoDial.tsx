@@ -11,7 +11,7 @@ const SWAP = 0.55; // s
 /**
  * Autoscroll dial — a spinning record of the site. The label runs round a circle (kinetic type):
  * it spins while autoscroll plays, drifts while paused, and whips round on hover. The outer ring
- * fills with progress through the story and carries one tick per scene. The centre is the
+ * fills scene by scene and carries one evenly spaced tick per scene. The centre is the
  * play/pause control. When the label changes, the old ring of text flies outward and fades while
  * the new one lands from inside with a slight overshoot.
  */
@@ -26,22 +26,25 @@ export function AutoDial({ t, progress, ticks, auto, atEnd, show, onClick }: {
   st.speed += (want - st.speed) * (1 - Math.exp(-dt / 0.35));
   st.rot = (st.rot + st.speed * dt) % 360;
 
-  const text = auto ? "AUTOSCROLL • NOW PLAYING • " : atEnd ? "REPLAY • FROM THE TOP • " : "PAUSED • TAP TO PLAY • ";
+  const text = auto ? "AUTOSCROLL•NOW PLAYING•" : atEnd ? "REPLAY•FROM THE TOP•" : "PAUSED•TAP TO PLAY•";
   if (st.text !== text) { st.from = st.text; st.text = text; st.at = t; }
   const k = clamp((t - st.at) / SWAP);
   const kin = EASE.land(k), kout = EASE.out(k);
 
-  const circ = 2 * Math.PI * R_TEXT;
   const ring = 2 * Math.PI * R_RING;
   const pulse = auto ? 1 + 0.035 * Math.sin(t * Math.PI * 1.6) : 1;
 
-  const label = (str: string, scale: number, opacity: number, key: string) => (
-    <g key={key} transform={`translate(${C} ${C}) scale(${scale}) rotate(${st.rot}) translate(${-C} ${-C})`} opacity={opacity}>
-      <text className="dial-text">
-        <textPath href="#dial-path" textLength={circ - 2} lengthAdjust="spacing">{str}</textPath>
-      </text>
-    </g>
-  );
+  // every glyph sits at an exactly equal angle round the circle — perfectly even, no path stretching
+  const label = (str: string, scale: number, opacity: number, key: string) => {
+    const n = str.length;
+    return (
+      <g key={key} transform={`translate(${C} ${C}) scale(${scale}) rotate(${st.rot})`} opacity={opacity}>
+        {str.split("").map((ch, i) => (
+          <text key={i} className="dial-text" transform={`rotate(${(i * 360) / n}) translate(0 ${-R_TEXT})`} textAnchor="middle" dominantBaseline="central">{ch}</text>
+        ))}
+      </g>
+    );
+  };
 
   return (
     <button
@@ -56,9 +59,6 @@ export function AutoDial({ t, progress, ticks, auto, atEnd, show, onClick }: {
       aria-label={auto ? "Pause autoscroll" : atEnd ? "Replay from the top" : "Play autoscroll"}
     >
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-        <defs>
-          <path id="dial-path" d={`M ${C} ${C} m ${-R_TEXT} 0 a ${R_TEXT} ${R_TEXT} 0 1 1 ${2 * R_TEXT} 0 a ${R_TEXT} ${R_TEXT} 0 1 1 ${-2 * R_TEXT} 0`} />
-        </defs>
         {/* progress through the story, one tick per scene */}
         <circle cx={C} cy={C} r={R_RING} className="dial-track" />
         <circle cx={C} cy={C} r={R_RING} className="dial-progress" strokeDasharray={`${ring * clamp(progress)} ${ring}`} transform={`rotate(-90 ${C} ${C})`} />
