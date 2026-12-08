@@ -4,8 +4,9 @@
  * Concept: airy paper stage, one hero UI element per shot, cinematic camera (dolly pans,
  *   deep zooms into UI, zoom-through-blur transitions), 3D cards settling flat, a hand cursor
  *   that clicks with a press, type that types. Warm sky and brand-gradient moments between.
- * Playback: scroll snaps to the next shot; the film then PLAYS at its authored timing
- *   (forward on scroll down, reverse on scroll up) — never scrubbed linearly to the scrollbar.
+ * Playback: the opening plays by itself; after that native page scroll IS the timeline —
+ *   scroll down plays forward, scroll up plays in reverse, eased through a soft spring, with a
+ *   read-hold at every scene.
  * Archetype: Premium (soft, confident). Emotion: calm → curiosity → precision → relief → resolve.
  * Easing: entrances land with a slight overshoot (0.34, 1.56, 0.64, 1) over 30f; exits ease-in
  *   over 18f; camera uses a strong ease-in-out (0.7, 0, 0.2, 1) and adds motion blur by speed.
