@@ -25,7 +25,7 @@ button { font: inherit; }
 .dial-progress { fill: none; stroke: #F2561D; stroke-width: 2.5; stroke-linecap: round; }
 .dial-tick { fill: #D8D1C7; }
 .dial-tick.on { fill: #F2561D; }
-.dial-text { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8.6px; letter-spacing: 0.06em; fill: #161412; }
+.dial-text { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8.6px; font-weight: 500; fill: #161412; }
 .dial[data-auto="0"] .dial-text { fill: #6E6862; }
 .dial-core { fill: #161412; transition: fill 240ms ease; }
 .dial[data-auto="1"] .dial-core { fill: #F2561D; }
