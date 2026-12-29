@@ -101,7 +101,7 @@ export default function Stage() {
       world.render(f, (now - t0) / 1000, dt / 1000); caps.current?.update(f, world, portrait, still);
       const d = world.dark(f) > 0.5 ? "1" : "0"; if (d !== inv) { inv = d; root.dataset.dark = d; theme?.setAttribute("content", d === "1" ? "#1B1A19" : "#F1EBE0"); }
       if (stage.current) stage.current.dataset.f = String(Math.round(f));
-      root.dataset.busy = f > START.silas + 16 && f < START.silas + 150 ? "1" : "0"; // loose digits behind the name
+      root.dataset.busy = (f > START.silas + 16 && f < START.silas + 150) || (portrait && f > START.skills + 120 && f < START.skills + 196) ? "1" : "0"; // objects pass behind the name
       root.dataset.past = f > 350 && f < START.contact + 200 ? "1" : "0";
     };
 
