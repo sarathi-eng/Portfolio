@@ -97,6 +97,7 @@ html.has-cursor, html.has-cursor * { cursor: none !important; }
   .hero { top: auto; margin: 0; right: var(--pad); bottom: calc(5svh + env(safe-area-inset-bottom)); }
   .name { font-size: 19.5vw; }
   .role { font-size: clamp(20px, 5.6vw, 40px); } .focus { font-size: clamp(16px, 4.2vw, 30px); } .place { font-size: clamp(15px, 3.9vw, 26px); }
-  .links { font-size: clamp(17px, 4.5vw, 30px); gap: 0; margin-top: 0.6em; }
+  .links { font-size: clamp(14px, 4.25vw, 30px); gap: 0; margin: 0.5em 0 0.7em -7px; flex-wrap: nowrap; }
+  .links a { padding: 0 7px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .gl, .load div, .links a, .mail, .links span::after, .hud-name span::after, .press { transition: none; } }

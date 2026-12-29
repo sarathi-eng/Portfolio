@@ -104,8 +104,8 @@ export async function createWorld(canvas: HTMLCanvasElement, opts: { portrait: b
     now = t; if (still) t = 0;
     path.at(f, o); pos.set(o[0], o[1], o[2]); look.set(o[3], o[4], o[5]);
     let d = pos.distanceTo(look);
-    // keep the needed width in frame: widen the lens a little, then step back
-    let tan = Math.tan((o[6] * Math.PI) / 360); const s = Math.max(1, o[7] / (2 * d * tan * cam.aspect)), lens = Math.min(s, 1.22); tan *= lens; pos.sub(look).multiplyScalar(s / lens).add(look); d *= s / lens;
+    // keep the needed width in frame: widen the lens a little, then step back (shorter phones keep the same height in frame too)
+    let tan = Math.tan((o[6] * Math.PI) / 360); const fit = o[7] * (portrait ? Math.max(1, cam.aspect / 0.462) : 1), s = Math.max(1, fit / (2 * d * tan * cam.aspect)), lens = Math.min(s, 1.22); tan *= lens; pos.sub(look).multiplyScalar(s / lens).add(look); d *= s / lens;
     const ease = 1 - Math.exp(-dt * 5); ptr.x += (tx * want - ptr.x) * ease; ptr.y += (ty * want - ptr.y) * ease; ptr.k += (want - ptr.k) * (1 - Math.exp(-dt * 9)); ptr.press = Math.max(0, now - pressAt);
     if (!ptr.down) { ptr.yaw += vyaw * dt * 60; vyaw *= Math.exp(-dt * 2.4); }
     if (!still) { // the camera leans with the pointer and never sits perfectly still: near things move more than far ones
