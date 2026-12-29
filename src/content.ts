@@ -1,4 +1,4 @@
-// Single source of copy for the site. Every fact here comes from the Nov résumé (nov.pdf).
+// Single source of copy for the site. Benchmarks: vidilearn 3.1.0 docs/BENCHMARKS.md and the Silas v6 model card (Dec 2026).
 // Client revisions = one-line edits in this file.
 
 export const person = {
@@ -24,9 +24,9 @@ export const summary = {
 };
 
 export const stats = [
-  { value: 53.5, decimals: 1, suffix: " ms", label: "Hybrid search latency", note: "across 100K+ vector chunks on commodity hardware" },
-  { value: 17000, decimals: 0, suffix: "+", label: "Active users", note: "agentic web publishing network" },
-  { value: 51000, decimals: 0, suffix: "+", label: "Events in 90 days", note: "verified via Google Analytics" },
+  { value: 0.688, decimals: 3, suffix: "", label: "Vidilearn nDCG@10", note: "BEIR SciFact, top 10 results, 429 ms median on a laptop CPU" },
+  { value: 0.027, decimals: 3, suffix: "", label: "Silas nDCG@10 gain", note: "average over its Qwen3 base on three BEIR test sets" },
+  { value: 27368, decimals: 0, suffix: "", label: "Training pairs", note: "science, medical and finance data for Silas v6" },
   { value: 18, decimals: 0, suffix: "+", label: "Production repositories", note: "orchestrated without manual oversight" },
 ];
 
@@ -47,13 +47,13 @@ export const vidilearn = {
     serve: ["MCP server", "→ AI agents"],
   },
   bench: [
-    { value: 53.5, decimals: 1, suffix: " ms", label: "search latency" },
-    { value: 100, decimals: 0, suffix: "K", label: "chunks indexed" },
-    { value: 205, decimals: 0, suffix: " MB", label: "database" },
-    { value: 1433, decimals: 0, suffix: "", label: "chunks / min embedded" },
-    { value: 64, decimals: 0, suffix: " MB", label: "idle RAM" },
+    { value: 429, decimals: 0, suffix: " ms", label: "median, top 10" },
+    { value: 0.688, decimals: 3, suffix: "", label: "nDCG@10, top 10" },
+    { value: 0.714, decimals: 3, suffix: "", label: "nDCG@10, top 100" },
+    { value: 36, decimals: 0, suffix: " ms", label: "top 10, reranker off" },
+    { value: 976, decimals: 0, suffix: " ms", label: "median, top 100" },
   ],
-  hardware: "Dual-core Intel i5-5300U",
+  hardware: "Dual-core Intel i5-5300U, no GPU, with BEIR SciFact",
   hardening: [
     "Playwright headless fallbacks for bot-challenge bypass",
     "Single-flight request coalescing — no event-loop saturation under concurrent agent traffic",
@@ -72,10 +72,10 @@ export const repoEngine = {
 
 export const silas = {
   name: "Silas Embedding 0.6B",
-  tagline: "Multilingual text embedding model",
-  stack: ["Transformers", "PyTorch"],
+  tagline: "Fine-tuned text embedding model",
+  stack: ["LoRA", "PyTorch"],
   repo: "alfotech/silas-embedding-0.6b",
-  pitch: "Trained and publicly released on Hugging Face — optimized for semantic vector retrieval and low-latency inference pipelines.",
+  pitch: "LoRA fine-tune of Qwen3-Embedding-0.6B. nDCG@10 against the base: SciFact 0.699 to 0.740, NFCorpus 0.356 to 0.378, FiQA 0.467 to 0.486.",
 };
 
 export const skills = [
@@ -104,8 +104,8 @@ export const experience = {
   place: "Remote",
   points: [
     "Autonomous multi-agent pipelines running unattended 24/7 on a Linux VPS — content generation, SEO/GEO optimization, automated health checks.",
-    "Agentic web publishing network across 18+ production repositories: 17,000+ active users and 51,000+ events within 90 days.",
-    "Open-source MCP-native RAG engine on npm (vidilearn) and a multilingual embedding model on Hugging Face, adopted by external developers.",
+    "Agent-run publishing network that generates, audits and syncs technical content across 18+ GitHub repositories.",
+    "Open-source MCP-native RAG engine on npm (vidilearn) and a fine-tuned embedding model on Hugging Face (Silas Embedding 0.6B).",
   ],
 };
 
