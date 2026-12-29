@@ -14,6 +14,9 @@ function geo(portrait: boolean) {
     : { rc: { x: -390, y: 20 }, r: 420, ry: 350, core: 230, col: { x: 500, y: 20, w: 640 }, cw: 1120, ch: 1040 };
 }
 
+/** Size of the 3D view for a layout (used to build it ahead of time). */
+export const repoCanvas = (portrait: boolean) => { const g = geo(portrait); return { w: g.cw, h: g.ch }; };
+
 export function S06Repos({ f, t, dur, portrait }: SceneProps) {
   const g = geo(portrait);
   const keys: CamKey[] = [

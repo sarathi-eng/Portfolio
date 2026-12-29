@@ -53,7 +53,10 @@ function knotAmt(i: number, f: number) {
   if (j < 0) return 0;
   return interp(f, CONFLICT[j] - 10, CONFLICT[j] + 10, 0, 1, EASE.land) * (1 - interp(f, ARRIVE[j], ARRIVE[j] + 24, 0, 1, EASE.out));
 }
-function strand(i: number, amt: number, t: number): THREE.Vector3[] {
+/** The untangled path never changes, so it is sampled once per repo. */
+const BASE: THREE.Vector3[][] = [];
+function basePath(i: number): THREE.Vector3[] {
+  if (BASE[i]) return BASE[i];
   const s = source(i);
   const base = new THREE.CatmullRomCurve3([
     s,
@@ -62,7 +65,10 @@ function strand(i: number, amt: number, t: number): THREE.Vector3[] {
     new THREE.Vector3(1.4, s.y * 0.12, s.z * 0.1),
     new THREE.Vector3(XM, 0, 0),
   ], false, "catmullrom", 0.4);
-  const pts = base.getSpacedPoints(SEG);
+  return (BASE[i] = base.getSpacedPoints(SEG));
+}
+function strand(i: number, amt: number, t: number): THREE.Vector3[] {
+  const pts = basePath(i);
   if (amt <= 0.001) return pts;
   const j = HOT.indexOf(i);
   return pts.map((p, k) => {
@@ -134,9 +140,21 @@ function tubeFrom(pts: THREE.Vector3[], r: number) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), SEG, r, RAD, false);
 }
 
+/** Reshape a strand by rewriting its existing GPU buffers (same vertex count every time). */
+function reshape(g: THREE.BufferGeometry, pts: THREE.Vector3[], r: number) {
+  const next = tubeFrom(pts, r);
+  for (const k of ["position", "normal"] as const) {
+    const a = g.getAttribute(k) as THREE.BufferAttribute;
+    (a.array as Float32Array).set(next.getAttribute(k).array as Float32Array);
+    a.needsUpdate = true;
+  }
+  g.boundingSphere = null; // recomputed for culling and hover
+}
+
+const fullRatio = () => Math.min(2, (window.devicePixelRatio || 1) * 1.25);
 function build(canvas: HTMLCanvasElement, w: number, h: number): World {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(2, (window.devicePixelRatio || 1) * 1.25));
+  renderer.setPixelRatio(fullRatio());
   renderer.setSize(w, h, false);
   renderer.setClearColor(0x000000, 0);
 
@@ -220,6 +238,35 @@ function build(canvas: HTMLCanvasElement, w: number, h: number): World {
   return { renderer, scene, camera, main, trunk, pulse, wave, diff, diffFill, shadow, nodes, agents, dispose };
 }
 
+/* One world is kept for the whole visit: creating a WebGL context and compiling its shaders takes
+   long enough to freeze a scroll, so it is built before the story starts and reused on every pass. */
+let kept: { w: number; h: number; world: World } | null = null;
+function worldFor(w: number, h: number): World | null {
+  if (kept && kept.w === w && kept.h === h) return kept.world;
+  kept?.world.dispose();
+  kept = null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = `position:absolute;inset:0;width:${w}px;height:${h}px`;
+    const world = build(canvas, w, h);
+    kept = { w, h, world };
+    return world;
+  } catch {
+    return null; // no WebGL here: the labels and copy still tell the story
+  }
+}
+/** Build the world, compile every shader and upload every buffer ahead of the scene. */
+export function prewarmRepo3D(w: number, h: number) {
+  const W3 = worldFor(w, h);
+  if (!W3) return;
+  W3.camera.position.set(0, 0, 24);
+  W3.camera.lookAt(0, 0, 0);
+  W3.renderer.compile(W3.scene, W3.camera);
+  W3.renderer.render(W3.scene, W3.camera);
+  // reading a pixel back waits for the GPU, so none of this work lands on a later frame
+  W3.renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); // RGBA, UNSIGNED_BYTE
+}
+
 /** point at arc-length fraction u along a sampled strand */
 function along(pts: THREE.Vector3[], u: number, out: THREE.Vector3) {
   const x = clamp(u) * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(x));
@@ -228,16 +275,17 @@ function along(pts: THREE.Vector3[], u: number, out: THREE.Vector3) {
 
 /** Interactive three.js merge river. Sized in canvas px, centred on its parent <At>. */
 export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const holdRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<(HTMLDivElement | null)[]>([]);
   const counterRef = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
-  const ui = useRef({ px: 0, py: 0, sx: 0, sy: 0, yaw: 0, vyaw: 0, drag: false, lx: 0, nx: 9, ny: 9 });
+  const ui = useRef({ px: 0, py: 0, sx: 0, sy: 0, yaw: 0, vyaw: 0, drag: false, lx: 0, nx: 9, ny: 9, tick: 0, hover: -1, last: 0, slow: 0 });
 
   useEffect(() => {
-    if (!canvasRef.current) return;
-    world.current = build(canvasRef.current, w, h);
+    world.current = worldFor(w, h);
+    const canvas = world.current?.renderer.domElement;
+    if (canvas) holdRef.current?.appendChild(canvas);
     const u = ui.current;
     const onMove = (e: PointerEvent) => {
       u.px = clamp((e.clientX / window.innerWidth) * 2 - 1, -1, 1);
@@ -256,7 +304,7 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       wrap?.removeEventListener("pointerdown", onDown);
-      world.current?.dispose();
+      canvas?.remove();
       world.current = null;
     };
   }, [w, h]);
@@ -265,6 +313,15 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
     const W3 = world.current;
     if (!W3) return;
     const u = ui.current;
+    // Devices that can't hold 60 fps here trade a little 3D resolution for it, one step at a time.
+    const now = performance.now(), gap = now - u.last;
+    u.last = now;
+    if (gap < 200) u.slow = gap > 21 ? u.slow + 1 : Math.max(0, u.slow - 1);
+    if (u.slow > 20) {
+      const r = W3.renderer.getPixelRatio();
+      if (r > 1) W3.renderer.setPixelRatio(Math.max(1, r * 0.8));
+      u.slow = 0;
+    }
     u.sx += (u.px - u.sx) * 0.06;
     u.sy += (u.py - u.sy) * 0.06;
     if (!u.drag) { u.vyaw *= 0.92; u.yaw = clamp(u.yaw + u.vyaw, -40, 40) * 0.995; }
@@ -281,12 +338,15 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
     const zeroK = interp(f, ZERO - 6, ZERO + 18, 0, 1, EASE.inOut);
 
     // hover a repo → light its whole branch
-    let hover = -1;
-    if (Math.abs(u.nx) <= 1 && Math.abs(u.ny) <= 1 && !u.drag) {
+    // (picked every 3rd frame: 50 ms is not visible, testing 18 tubes every frame is not free)
+    const pick = u.tick++ % 3 === 0;
+    let hover = pick || u.drag ? -1 : u.hover;
+    if (pick && Math.abs(u.nx) <= 1 && Math.abs(u.ny) <= 1 && !u.drag) {
       RAY.setFromCamera(NDC.set(u.nx, u.ny), W3.camera);
       const hit = RAY.intersectObjects(W3.nodes.flatMap((n) => [n.box, n.tube]), false)[0];
       if (hit) hover = W3.nodes.findIndex((n) => n.box === hit.object || n.tube === hit.object);
     }
+    u.hover = hover;
     if (wrapRef.current) wrapRef.current.style.cursor = u.drag ? "grabbing" : hover >= 0 ? "pointer" : "grab";
 
     const v = new THREE.Vector3();
@@ -297,8 +357,7 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
       // rebuild only while the strand is changing shape
       if (Math.abs(amt - n.amt) > 1e-4 || (amt > 0.001 && Math.abs(t * 0.6 * amt - n.tw) > 0.02)) {
         n.pts = strand(i, amt, t);
-        n.tube.geometry.dispose();
-        n.tube.geometry = tubeFrom(n.pts, j >= 0 ? 0.055 : 0.04);
+        reshape(n.tube.geometry, n.pts, j >= 0 ? 0.055 : 0.04);
         n.amt = amt;
         n.tw = t * 0.6 * amt;
       }
@@ -399,7 +458,7 @@ export function Repo3D({ f, t, w, h }: { f: number; t: number; w: number; h: num
   return (
     <div ref={wrapRef} style={{ position: "relative", width: w, height: h, touchAction: "pan-y", userSelect: "none" }}>
       <style>{labelCss}</style>
-      <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: w, height: h }} />
+      <div ref={holdRef} style={{ position: "absolute", inset: 0 }} />
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
         {Array.from({ length: R.count }, (_, i) => (
           <div key={i} ref={(el) => { labelsRef.current[i] = el; }} className="repo3d-label" style={{ position: "absolute", left: 0, top: 0, opacity: 0, ...mono(13, C.ink) }} />
