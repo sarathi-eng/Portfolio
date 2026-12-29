@@ -7,7 +7,6 @@ import { repoCanvas } from "@/scenes/S06Repos";
 import { SCENES, STOPS, TOTAL } from "@/scenes";
 import { TextVersion } from "./TextVersion";
 import { PointerCursor } from "./PointerCursor";
-import { KineticLabel } from "./KineticLabel";
 
 /** Canvas is locked: 1920×1080 (1080×1920 cutdown on portrait screens), scaled to fit, positioned from the centre. */
 function canvasFor(vw: number, vh: number) {
@@ -24,7 +23,7 @@ const TEXT = <TextVersion srOnly />;
  * At a steady reading scroll (~6 notches a second) the story runs close to its authored speed. */
 /** Manual scroll speed divisor: the story moves SLOW× slower per pixel scrolled. */
 const SLOW = 1.6;
-type ScrollMap = { knots: { y: number; f: number }[]; px: number; hold: number; h: number };
+type ScrollMap = { knots: { y: number; f: number }[]; h: number };
 function buildMap(vh: number): ScrollMap {
   const px = (vh / 120) * SLOW, hold = vh * 0.6;
   const knots = [{ y: 0, f: STOPS[0] }, { y: hold, f: STOPS[0] }];
@@ -32,22 +31,19 @@ function buildMap(vh: number): ScrollMap {
     const y = knots[knots.length - 1].y + (STOPS[i] - STOPS[i - 1]) * px;
     knots.push({ y, f: STOPS[i] }, { y: y + (i === STOPS.length - 1 ? 0 : hold), f: STOPS[i] });
   }
-  return { knots, px, hold, h: knots[knots.length - 1].y };
+  return { knots, h: knots[knots.length - 1].y };
 }
-/** Frame at scroll y, plus whether y sits in a read-hold. */
+/** Frame at scroll y. */
 function at(m: ScrollMap, y: number) {
   const k = m.knots;
-  if (y <= 0) return { f: k[0].f, hold: true };
+  if (y <= 0) return k[0].f;
   for (let i = 1; i < k.length; i++) {
     const a = k[i - 1], b = k[i];
-    if (y < b.y) return { f: a.f === b.f ? b.f : a.f + ((y - a.y) / (b.y - a.y)) * (b.f - a.f), hold: a.f === b.f };
+    if (y < b.y) return a.f + ((y - a.y) / (b.y - a.y)) * (b.f - a.f);
   }
-  return { f: k[k.length - 1].f, hold: true };
+  return k[k.length - 1].f;
 }
 
-
-/* Auto-play: plays the story at 1.3× its authored speed and rests READ seconds on every hold. */
-const AUTO_RATE = 1.3, READ = 2;
 /* Manual scroll: the playhead follows the page on a critically damped spring. It picks up and lands
  * without a jerk, so separate wheel notches blend into one move. SMOOTH is how far it trails, in
  * seconds (same feel as the usual smooth-scroll default, lerp 0.1 at 60 Hz). MAX_RATE (× authored
@@ -68,27 +64,15 @@ function follow(x: number, v: number, target: number, dt: number, maxV: number) 
 /**
  * Scroll-driven website. The opening plays by itself on load (S → search bar → URL → name).
  * After that the page scroll IS the timeline, smoothed by a short spring: scroll down plays
- * forward, scroll up plays in reverse. Autoscroll starts by itself after the opening; the
- * moment the reader scrolls (wheel, touch or keys) it pauses and they drive. The AUTOSCROLL button resumes.
+ * forward, scroll up plays in reverse. Nothing moves the page except the reader.
  */
 export default function Stage() {
   const [vp, setVp] = useState<{ vw: number; vh: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [clock, setClock] = useState({ f: 0, t: 0 });
-  const [auto, setAuto] = useState(false);
   const [scrollH, setScrollH] = useState(0);
-  const [introDone, setIntroDone] = useState(false);
   const map = useRef<ScrollMap | null>(null);
-  const autoRef = useRef({ on: false, y: 0 });
-  const hoverAt = useRef(-100);
   const jumpUntil = useRef(0); // a deliberate long jump (Home/End, name button) is under way
-  const touched = useRef(false); // the reader has scrolled by hand at least once
-
-  const setAutoOn = (on: boolean) => {
-    autoRef.current.on = on;
-    autoRef.current.y = window.scrollY;
-    setAuto(on);
-  };
 
   useEffect(() => {
     let alive = true, lastW = 0, lastH = 0;
@@ -101,14 +85,13 @@ export default function Stage() {
       lastW = w; lastH = h;
       setVp({ vw: window.innerWidth, vh: window.innerHeight });
       // keep the same story position when the viewport (and so the scroll map) changes size
-      const old = map.current, fNow = old ? at(old, window.scrollY).f : null;
+      const old = map.current, fNow = old ? at(old, window.scrollY) : null;
       map.current = buildMap(window.innerHeight);
       setScrollH(map.current.h);
       if (old && fNow !== null) {
         const k = map.current.knots;
         const i = k.findIndex((p, j) => j > 0 && p.f >= fNow && k[j - 1].f <= fNow && p.f !== k[j - 1].f);
         if (i > 0) window.scrollTo(0, k[i - 1].y + ((fNow - k[i - 1].f) / (k[i].f - k[i - 1].f)) * (k[i].y - k[i - 1].y));
-        autoRef.current.y = window.scrollY;
       }
     };
     onResize();
@@ -116,14 +99,9 @@ export default function Stage() {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
 
-    // the reader takes over: any manual scroll input stops auto-play
-    const stop = () => { touched.current = true; if (autoRef.current.on) setAutoOn(false); };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Home" || e.key === "End") jumpUntil.current = performance.now() + JUMP_MS;
-      if (!(e.target as Element)?.closest?.("button")) stop();
     };
-    window.addEventListener("wheel", stop, { passive: true });
-    window.addEventListener("touchstart", stop, { passive: true });
     window.addEventListener("keydown", onKey);
 
     // ?frame=N pins the playhead (used to render stills for review)
@@ -135,7 +113,7 @@ export default function Stage() {
       const dt = Math.min(50, now - last);
       last = now;
       const m = map.current!;
-      if (!Number.isNaN(pin)) { x = pin; if (intro) { intro = false; setIntroDone(true); } }
+      if (!Number.isNaN(pin)) x = pin;
       else if (intro) {
         // the opening plays at its authored speed (1×) with a soft landing on its hold
         const k = dt / (1000 / 60);
@@ -143,31 +121,13 @@ export default function Stage() {
         const want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20));
         v += (want - v) * (1 - Math.pow(0.88, k));
         x = Math.min(STOPS[0], x + v * k);
-        if (STOPS[0] - x < 0.5) {
-          x = STOPS[0]; intro = false; v = 0; autoRef.current.y = window.scrollY; setIntroDone(true);
-          if (!touched.current) setAutoOn(true); // autoscroll starts by itself unless the reader already took over
-        }
+        if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; }
       } else {
-        const A = autoRef.current;
-        if (A.on) {
-          // 1.5× story speed through the motion; READ seconds of rest across each hold
-          const here = at(m, A.y);
-          const speed = here.hold ? m.hold / READ : AUTO_RATE * 60 * m.px; // px per second
-          A.y = Math.min(m.h, A.y + (speed * dt) / 1000);
-          window.scrollTo(0, A.y);
-          if (A.y >= m.h) setAutoOn(false);
-        }
-        if (A.on) {
-          // auto-play already runs at a fixed, readable rate; keep the speed so taking over is seamless
-          const p = at(m, A.y);
-          x = p.f; v = p.hold ? 0 : AUTO_RATE * 60;
-        } else {
-          const target = at(m, window.scrollY).f;
-          if (now > jumpUntil.current && Math.abs(target - x) < 1) jumpUntil.current = 0;
-          const n = follow(x, v, target, dt / 1000, jumpUntil.current ? Infinity : MAX_RATE * 60);
-          x = n.x; v = n.v;
-          if (Math.abs(target - x) < 0.02 && Math.abs(v) < 0.5) { x = target; v = 0; }
-        }
+        const target = at(m, window.scrollY);
+        if (now > jumpUntil.current && Math.abs(target - x) < 1) jumpUntil.current = 0;
+        const n = follow(x, v, target, dt / 1000, jumpUntil.current ? Infinity : MAX_RATE * 60);
+        x = n.x; v = n.v;
+        if (Math.abs(target - x) < 0.02 && Math.abs(v) < 0.5) { x = target; v = 0; }
       }
       setClock({ f: x, t: (now - t0) / 1000 });
     };
@@ -196,8 +156,6 @@ export default function Stage() {
       alive = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("wheel", stop);
-      window.removeEventListener("touchstart", stop);
       window.removeEventListener("keydown", onKey);
     };
   }, []);
@@ -206,13 +164,7 @@ export default function Stage() {
   const scene = SCENES.find((s) => f >= s.start && f < s.start + s.dur) ?? SCENES[0];
   const Scene = scene.C;
   const cv = vp ? canvasFor(vp.vw, vp.vh) : null;
-  const goTop = () => { setAutoOn(false); jumpUntil.current = performance.now() + JUMP_MS; window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const atEnd = map.current ? clock.f >= map.current.knots[map.current.knots.length - 1].f - 0.5 : false;
-  const toggleAuto = () => {
-    if (auto) return setAutoOn(false);
-    if (atEnd) window.scrollTo(0, 0); // replay from the top
-    setAutoOn(true);
-  };
+  const goTop = () => { jumpUntil.current = performance.now() + JUMP_MS; window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
     <>
@@ -226,14 +178,6 @@ export default function Stage() {
               </div>
               <header className="hud hud-top">
                 <button className="hud-name press" onClick={goTop}>SARATHI S</button>
-                <button className="hud-auto" data-show={introDone ? "1" : "0"} tabIndex={introDone ? 0 : -1} onClick={toggleAuto} aria-pressed={auto} aria-label={auto ? "Pause autoscroll" : atEnd ? "Replay autoscroll" : "Autoscroll"} onPointerEnter={() => { hoverAt.current = clock.t; }}>
-                  <span className="hud-auto-icon" aria-hidden="true">
-                    {auto
-                      ? <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1" width="2.4" height="8" rx="0.8" /><rect x="6.1" y="1" width="2.4" height="8" rx="0.8" /></svg>
-                      : <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.2 1.2 L8.6 5 L2.2 8.8 Z" /></svg>}
-                  </span>
-                  <KineticLabel text={auto ? "PAUSE" : atEnd ? "REPLAY" : "AUTOSCROLL"} t={clock.t} active={auto} hoverAt={hoverAt.current} />
-                </button>
               </header>
             </>
           )}
