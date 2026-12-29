@@ -1,35 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { prewarmRepo3D } from "@/scenes/Repo3D";
-import { repoCanvas } from "@/scenes/S06Repos";
-import { SCENES, STOPS, TOTAL } from "@/scenes";
-import { TextVersion } from "./TextVersion";
+import { person } from "@/content";
+import { START, STOPS, TOTAL } from "@/world/timeline";
+import type { World } from "@/world/world";
+import { Captions, type CaptionsHandle } from "./Captions";
 import { PointerCursor } from "./PointerCursor";
+import { TextVersion } from "./TextVersion";
 
-/** Canvas is locked: 1920×1080 (1080×1920 cutdown on portrait screens), scaled to fit, positioned from the centre. */
-function canvasFor(vw: number, vh: number) {
-  const portrait = vw / vh < 0.8;
-  const W = portrait ? 1080 : 1920, H = portrait ? 1920 : 1080;
-  return { portrait, W, H, s: Math.min(vw / W, vh / H) };
-}
-
-/** Screen-reader copy never changes, so one shared element keeps it out of the per-frame render. */
-const TEXT = <TextVersion srOnly />;
-
-/* Scroll map, sized to the viewport: PX = SLOW × vh/120, so with SLOW 1.6 a 300-frame scene plays
- * over 4 screens of scroll (one wheel notch ≈ 8 frames on a 900px screen), then holds for 0.6 screen.
- * At a steady reading scroll (~6 notches a second) the story runs close to its authored speed. */
-/** Manual scroll speed divisor: the story moves SLOW× slower per pixel scrolled. */
-const SLOW = 1.6;
+/* Scroll map: one frame of story per vh/75 of scroll, plus a short rest at every stop. */
 type ScrollMap = { knots: { y: number; f: number }[]; h: number };
 function buildMap(vh: number): ScrollMap {
-  const px = (vh / 120) * SLOW, hold = vh * 0.6;
-  const knots = [{ y: 0, f: STOPS[0] }, { y: hold, f: STOPS[0] }];
+  const px = vh / 75, knots = [{ y: 0, f: STOPS[0][0] }, { y: STOPS[0][1] * vh, f: STOPS[0][0] }];
   for (let i = 1; i < STOPS.length; i++) {
-    const y = knots[knots.length - 1].y + (STOPS[i] - STOPS[i - 1]) * px;
-    knots.push({ y, f: STOPS[i] }, { y: y + (i === STOPS.length - 1 ? 0 : hold), f: STOPS[i] });
+    const y = knots[knots.length - 1].y + (STOPS[i][0] - STOPS[i - 1][0]) * px;
+    knots.push({ y, f: STOPS[i][0] }, { y: y + STOPS[i][1] * vh, f: STOPS[i][0] });
   }
   return { knots, h: knots[knots.length - 1].y };
 }
@@ -37,153 +22,117 @@ function buildMap(vh: number): ScrollMap {
 function at(m: ScrollMap, y: number) {
   const k = m.knots;
   if (y <= 0) return k[0].f;
-  for (let i = 1; i < k.length; i++) {
-    const a = k[i - 1], b = k[i];
-    if (y < b.y) return a.f + ((y - a.y) / (b.y - a.y)) * (b.f - a.f);
-  }
+  for (let i = 1; i < k.length; i++) { const a = k[i - 1], b = k[i]; if (y < b.y) return a.f + ((y - a.y) / (b.y - a.y)) * (b.f - a.f); }
   return k[k.length - 1].f;
 }
 
-/* Manual scroll: the playhead follows the page on a critically damped spring. It picks up and lands
- * without a jerk, so separate wheel notches blend into one move. SMOOTH is how far it trails, in
- * seconds (same feel as the usual smooth-scroll default, lerp 0.1 at 60 Hz). MAX_RATE (× authored
- * speed) stops a hard fling racing through a scene; Home/End and the name button skip that cap. */
+/* The playhead follows the page on a critically damped spring: it picks up and lands without a jerk,
+ * so separate wheel notches blend into one move. SMOOTH is how far it trails, in seconds. MAX_RATE
+ * (x authored speed) stops a hard fling racing through a scene; Home/End and the name skip that cap. */
 const SMOOTH = 0.15, MAX_RATE = 2.4, JUMP_MS = 1500;
-
-/** One exact step of a critically damped spring; the same motion at 60, 90, 120 or 144 Hz. */
+/** One exact step of the spring; the same motion at 60, 90, 120 or 144 Hz. */
 function follow(x: number, v: number, target: number, dt: number, maxV: number) {
-  const w = 2 / SMOOTH, lim = maxV * SMOOTH;
-  const d = Math.min(lim, Math.max(-lim, x - target)), goal = x - d;
-  const j = v + w * d, e = Math.exp(-w * dt);
-  const nx = goal + (d + j * dt) * e;
-  // never run past the scroll position
-  if ((target - x) * (nx - target) > 0) return { x: target, v: 0 };
+  const w = 2 / SMOOTH, lim = maxV * SMOOTH, d = Math.min(lim, Math.max(-lim, x - target)), goal = x - d;
+  const j = v + w * d, e = Math.exp(-w * dt), nx = goal + (d + j * dt) * e;
+  if ((target - x) * (nx - target) > 0) return { x: target, v: 0 }; // never run past the scroll position
   return { x: nx, v: (v - w * j * dt) * e };
 }
 
 /**
- * Scroll-driven website. The opening plays by itself on load (S → search bar → URL → name).
- * After that the page scroll IS the timeline, smoothed by a short spring: scroll down plays
- * forward, scroll up plays in reverse. Nothing moves the page except the reader.
+ * Scroll-driven film. The opening plays by itself; after that the page scroll IS the timeline.
+ * React renders this once: every frame is drawn straight to the canvas and to caption styles.
  */
 export default function Stage() {
-  const [vp, setVp] = useState<{ vw: number; vh: number } | null>(null);
-  const [ready, setReady] = useState(false);
-  const [clock, setClock] = useState({ f: 0, t: 0 });
-  const [scrollH, setScrollH] = useState(0);
-  const map = useRef<ScrollMap | null>(null);
-  const jumpUntil = useRef(0); // a deliberate long jump (Home/End, name button) is under way
+  const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null), caps = useRef<CaptionsHandle>(null);
+  const jump = useRef(0);
+  const [plain, setPlain] = useState(false);
 
   useEffect(() => {
-    let alive = true, lastW = 0, lastH = 0;
-    const touchOnly = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
-    const onResize = () => {
-      // Phones resize the window when the address bar slides away. Re-laying out and calling
-      // scrollTo there kills the finger's momentum, so only real size changes count.
+    let alive = true, raf = 0, world: World | null = null, lastW = 0, lastH = 0, map = buildMap(window.innerHeight);
+    const touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches, still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const portrait = window.innerWidth / window.innerHeight < 0.8, root = document.documentElement;
+    const theme = document.querySelector('meta[name="theme-color"]');
+
+    const layout = () => {
       const w = window.innerWidth, h = window.innerHeight;
-      if (touchOnly && w === lastW && Math.abs(h - lastH) < lastH * 0.25) return;
-      lastW = w; lastH = h;
-      setVp({ vw: window.innerWidth, vh: window.innerHeight });
-      // keep the same story position when the viewport (and so the scroll map) changes size
-      const old = map.current, fNow = old ? at(old, window.scrollY) : null;
-      map.current = buildMap(window.innerHeight);
-      setScrollH(map.current.h);
-      if (old && fNow !== null) {
-        const k = map.current.knots;
-        const i = k.findIndex((p, j) => j > 0 && p.f >= fNow && k[j - 1].f <= fNow && p.f !== k[j - 1].f);
-        if (i > 0) window.scrollTo(0, k[i - 1].y + ((fNow - k[i - 1].f) / (k[i].f - k[i - 1].f)) * (k[i].y - k[i - 1].y));
-      }
+      // Phones resize the window when the address bar slides away. Re-laying out there would kill
+      // the finger's momentum, so only real size changes count.
+      if (touch && w === lastW && Math.abs(h - lastH) < lastH * 0.25) return;
+      const first = !lastW, fNow = at(map, window.scrollY); lastW = w; lastH = h;
+      map = buildMap(h); if (track.current) track.current.style.height = `${map.h + h}px`;
+      world?.resize();
+      if (!first) { const k = map.knots, i = k.findIndex((p, j) => j > 0 && p.f >= fNow && k[j - 1].f <= fNow && p.f !== k[j - 1].f); if (i > 0) window.scrollTo(0, k[i - 1].y + ((fNow - k[i - 1].f) / (k[i].f - k[i - 1].f)) * (k[i].y - k[i - 1].y)); }
     };
-    onResize();
-    window.addEventListener("resize", onResize);
+    layout();
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Home" || e.key === "End") jumpUntil.current = performance.now() + JUMP_MS;
-    };
-    window.addEventListener("keydown", onKey);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Home" || e.key === "End") jump.current = performance.now() + JUMP_MS; };
+    const move = (e: PointerEvent) => world?.pointer.move(e.clientX, e.clientY), down = (e: PointerEvent) => world?.pointer.down(e.clientX, e.clientY), up = () => world?.pointer.up(), leave = () => world?.pointer.leave();
+    const lost = (e: Event) => { e.preventDefault(); if (alive) window.location.reload(); };
+    window.addEventListener("resize", layout); window.addEventListener("keydown", onKey);
+    window.addEventListener("pointermove", move, { passive: true }); window.addEventListener("pointerdown", down, { passive: true }); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up); document.addEventListener("pointerleave", leave);
+    canvas.current?.addEventListener("webglcontextlost", lost);
 
     // ?frame=N pins the playhead (used to render stills for review)
     const pin = Number(new URLSearchParams(window.location.search).get("frame") ?? NaN);
-    let x = 0, v = 0, last = 0, t0 = 0, raf = 0, intro = true;
-    // Frame-rate independent: every display refresh (60/120/144 Hz) advances by real elapsed time.
+    let x = still ? STOPS[0][0] : 0, v = 0, last = 0, t0 = 0, intro = !still, inv = "", fade = 1;
     const step = (now: number) => {
+      if (!alive || !world) return;
+      raf = requestAnimationFrame(step);
       if (!t0) { t0 = now; last = now; }
-      const dt = Math.min(50, now - last);
-      last = now;
-      const m = map.current!;
+      const dt = Math.min(50, now - last); last = now;
+      const target = at(map, window.scrollY);
       if (!Number.isNaN(pin)) x = pin;
-      else if (intro) {
-        // the opening plays at its authored speed (1×) with a soft landing on its hold
-        const k = dt / (1000 / 60);
-        const d = STOPS[0] - x;
-        const want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20));
-        v += (want - v) * (1 - Math.pow(0.88, k));
-        x = Math.min(STOPS[0], x + v * k);
-        if (STOPS[0] - x < 0.5) { x = STOPS[0]; intro = false; v = 0; }
+      else if (still) { // reduced motion: one still per stop, with a plain fade between them
+        let s = STOPS[0][0], best = 1e9; for (const [f] of STOPS) if (Math.abs(f - target) < best) { best = Math.abs(f - target); s = f; }
+        if (s !== x) { fade -= dt / 160; if (fade <= 0) { x = s; fade = 0; } } else fade = Math.min(1, fade + dt / 220);
+        if (stage.current) stage.current.style.opacity = String(fade);
+      } else if (intro) {
+        const k = dt / (1000 / 60), d = STOPS[0][0] - x, want = d < 0.5 ? 0 : Math.min(1, Math.max(0.12, d / 20)) * (window.scrollY > 8 ? 2.2 : 1);
+        v += (want - v) * (1 - Math.pow(0.88, k)); x = Math.min(STOPS[0][0], x + v * k);
+        if (STOPS[0][0] - x < 0.5) { x = STOPS[0][0]; intro = false; v = 0; }
       } else {
-        const target = at(m, window.scrollY);
-        if (now > jumpUntil.current && Math.abs(target - x) < 1) jumpUntil.current = 0;
-        const n = follow(x, v, target, dt / 1000, jumpUntil.current ? Infinity : MAX_RATE * 60);
-        x = n.x; v = n.v;
+        if (now > jump.current && Math.abs(target - x) < 1) jump.current = 0;
+        const n = follow(x, v, target, dt / 1000, jump.current ? Infinity : MAX_RATE * 60); x = n.x; v = n.v;
         if (Math.abs(target - x) < 0.02 && Math.abs(v) < 0.5) { x = target; v = 0; }
       }
-      setClock({ f: x, t: (now - t0) / 1000 });
-    };
-    // Commit inside the frame. A plain setState here would render in a later task, often after the
-    // browser has painted, which shows up as uneven motion.
-    const loop = (now: number) => {
-      if (!alive) return;
-      flushSync(() => step(now));
-      raf = requestAnimationFrame(loop);
+      const f = Math.min(TOTAL - 0.001, Math.max(0, x));
+      world.render(f, (now - t0) / 1000, dt / 1000); caps.current?.update(f, world, portrait, still);
+      const d = world.dark(f) > 0.5 ? "1" : "0"; if (d !== inv) { inv = d; root.dataset.dark = d; theme?.setAttribute("content", d === "1" ? "#1B1A19" : "#F1EBE0"); }
+      if (stage.current) stage.current.dataset.f = String(Math.round(f));
+      root.dataset.busy = f > START.silas + 16 && f < START.silas + 150 ? "1" : "0"; // loose digits behind the name
+      root.dataset.past = f > 350 && f < START.contact + 200 ? "1" : "0";
     };
 
-    // Load the fonts before rendering anything — a fallback font is a bug.
-    Promise.all([document.fonts.load('560 100px "Inter Tight Variable"'), document.fonts.load('400 20px "JetBrains Mono"')])
-      .then(() => document.fonts.ready)
-      .catch(() => undefined)
-      .then(() => {
-        if (!alive) return;
-        setReady(true);
-        // Build the WebGL scene now, while the page is still blank, so it can't freeze a scroll later.
-        const c = canvasFor(window.innerWidth, window.innerHeight), r = repoCanvas(c.portrait);
-        prewarmRepo3D(r.w, r.h);
-        raf = requestAnimationFrame(loop);
-      });
+    const bar = (k: number) => { if (line.current) line.current.style.transform = `scaleX(${k})`; };
+    root.dataset.dark = "1";
+    (async () => {
+      // the fonts are drawn into 3D textures, so they must be ready first
+      await Promise.all(['700 80px "Geist Variable"', '500 20px "Geist Variable"', '600 58px "Geist Mono Variable"'].map((s) => document.fonts.load(s))).catch(() => undefined);
+      const { createWorld } = await import("@/world/world"); if (!alive || !canvas.current) return;
+      const w = await createWorld(canvas.current, { portrait, touch, still }, bar); if (!alive) return w.dispose();
+      world = w; stage.current?.setAttribute("data-ready", "1"); raf = requestAnimationFrame(step);
+    })().catch((e) => { console.error(e); if (alive) setPlain(true); });
 
     return () => {
-      alive = false;
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("keydown", onKey);
+      alive = false; cancelAnimationFrame(raf); world?.dispose();
+      window.removeEventListener("resize", layout); window.removeEventListener("keydown", onKey); window.removeEventListener("pointermove", move); window.removeEventListener("pointerdown", down); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); document.removeEventListener("pointerleave", leave);
     };
   }, []);
 
-  const f = Math.min(TOTAL - 0.001, Math.max(0, clock.f));
-  const scene = SCENES.find((s) => f >= s.start && f < s.start + s.dur) ?? SCENES[0];
-  const Scene = scene.C;
-  const cv = vp ? canvasFor(vp.vw, vp.vh) : null;
-  const goTop = () => { jumpUntil.current = performance.now() + JUMP_MS; window.scrollTo({ top: 0, behavior: "smooth" }); };
-
+  if (plain) return <TextVersion />;
   return (
     <>
-      {TEXT}
-      <div style={{ position: "relative", height: `calc(100vh + ${scrollH}px)` }}>
-        <div className="stage" data-f={Math.round(f)}>
-          {ready && cv && (
-            <>
-              <div className="canvas" aria-hidden="true" style={{ width: cv.W, height: cv.H, transform: `translate(-50%,-50%) scale(${cv.s})` }}>
-                <Scene f={f - scene.start} t={clock.t} dur={scene.dur} W={cv.W} H={cv.H} portrait={cv.portrait} />
-              </div>
-              <header className="hud hud-top">
-                <button className="hud-name press" onClick={goTop}>SARATHI S</button>
-              </header>
-            </>
-          )}
-        </div>
+      <TextVersion srOnly />
+      <div ref={track} className="track" />
+      <div ref={stage} className="stage">
+        <canvas ref={canvas} className="gl" aria-hidden="true" />
+        <Captions ref={caps} />
+        <header className="hud"><button className="hud-name press" data-magnet onClick={() => { jump.current = performance.now() + JUMP_MS; window.scrollTo({ top: 0, behavior: "smooth" }); }}><span>{person.name}</span></button></header>
+        <div className="load" aria-hidden="true"><div ref={line} /></div>
       </div>
-      {ready && <PointerCursor />}
+      <PointerCursor />
     </>
   );
 }

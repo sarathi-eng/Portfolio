@@ -1,14 +1,20 @@
-# Sarathi S — Applied AI Engineer
+# Sarathi S, Applied AI Engineer
 
-Portfolio built as a scroll-scrubbed motion film. Scroll down plays it forward; scroll up plays it in reverse.
-Every visual is a pure function of the frame number (60 fps timeline, 2600 frames), derived from scroll position.
+A scroll-driven 3D film. One orange thread runs through one continuous world; the page scroll moves the camera along it.
+Scroll down plays it forward, scroll up plays it back. Everything on screen is a function of the scroll position plus the pointer.
 
-- `src/content.ts` — all copy (single source; edit here)
-- `src/motion/theme.ts` — motion direction, colors, easing, duration palette
-- `src/scenes/` — one component per scene; `index.ts` holds the storyboard and frame ranges
-- `src/components/Stage.tsx` — native scroll → playhead (opening autoplays, then scroll scrubs forward/back with a hold per scene)
-- `src/scenes/Repo3D.tsx` — three.js "merge river" for the repo-engine scene
-- `src/components/TextVersion.tsx` — static version (reduced motion, screen readers, "Text version" button)
+- `src/content.ts`: all facts and links (single source; edit here)
+- `src/world/timeline.ts`: scene order, lengths, and the rest point (stop) of every scene
+- `src/world/world.ts`: renderer, camera path, ground, thread links, pointer, adaptive quality
+- `src/world/setsA.ts`, `setsB.ts`, `setsC.ts`: the 3D sets, each with its own camera keys and pointer reactions
+- `src/world/portrait.ts`, `face.ts`: the portrait made of digits, and the loose digits along the path
+- `src/world/lib.ts`: materials, 3D text, ropes, easing, springs
+- `src/components/Stage.tsx`: native scroll to playhead, opening, loading, resize
+- `src/components/Captions.tsx`: headline and caption copy, and which corner each one sits in
+- `src/components/TextVersion.tsx`: the same content as plain HTML (screen readers, and browsers without WebGL)
+
+`?frame=N` holds the film on one frame, which is handy when adjusting a shot.
+With "reduce motion" on, the film becomes one still per stop with a short fade between them.
 
 ```bash
 npm install

@@ -19,7 +19,6 @@ export const person = {
 export const summary = {
   statement:
     "Applied AI engineer who architects and deploys production agentic pipelines, retrieval engines, and autonomous self-healing loops running unattended.",
-  highlight: ["agentic", "pipelines,", "retrieval", "engines,", "self-healing", "loops"],
   focus: "Strong focus on latency, deterministic evaluation, and hardware efficiency.",
 };
 
@@ -36,8 +35,8 @@ export const vidilearn = {
   stack: ["Node.js", "SQLite FTS5", "sqlite-vec", "MCP"],
   npm: "npm: vidilearn",
   pitch:
-    "Offline-first extraction CLI and native Model Context Protocol server — AI agents ingest and query sources with zero cloud API dependency.",
-  sources: ["YouTube transcripts", "PDFs", "DOCX", "Web pages"],
+    "Offline-first extraction CLI and native Model Context Protocol server. AI agents ingest and query sources with zero cloud API dependency.",
+  sources: ["YouTube transcripts", "PDFs", "DOCX", "Web pages", "Git repositories"],
   pipeline: {
     extract: ["Extraction CLI", "offline-first"],
     sparse: ["FTS5 · BM25", "keyword"],
@@ -50,13 +49,16 @@ export const vidilearn = {
     { value: 429, decimals: 0, suffix: " ms", label: "median, top 10" },
     { value: 0.688, decimals: 3, suffix: "", label: "nDCG@10, top 10" },
     { value: 0.714, decimals: 3, suffix: "", label: "nDCG@10, top 100" },
-    { value: 36, decimals: 0, suffix: " ms", label: "top 10, reranker off" },
+    { value: 36, decimals: 0, suffix: " ms", label: "median, top 10, reranker off" },
+    { value: 0.673, decimals: 3, suffix: "", label: "nDCG@10, top 10, reranker off" },
     { value: 976, decimals: 0, suffix: " ms", label: "median, top 100" },
+    { value: 0.935, decimals: 3, suffix: "", label: "Recall@100" },
   ],
   hardware: "Dual-core Intel i5-5300U, no GPU, with BEIR SciFact",
   hardening: [
     "Playwright headless fallbacks for bot-challenge bypass",
-    "Single-flight request coalescing — no event-loop saturation under concurrent agent traffic",
+    "Single-flight request coalescing, so concurrent agent traffic never saturates the event loop",
+    "Blocks private-network requests (SSRF), symlink escapes and credential-file reads by connected agents",
   ],
 };
 
@@ -75,7 +77,7 @@ export const silas = {
   tagline: "Fine-tuned text embedding model",
   stack: ["LoRA", "PyTorch"],
   repo: "alfotech/silas-embedding-0.6b",
-  pitch: "LoRA fine-tune of Qwen3-Embedding-0.6B. nDCG@10 against the base: SciFact 0.699 to 0.740, NFCorpus 0.356 to 0.378, FiQA 0.467 to 0.486.",
+  pitch: "LoRA fine-tune of Qwen3-Embedding-0.6B. nDCG@10 against the base: SciFact 0.699 to 0.740, NFCorpus 0.356 to 0.378, FiQA 0.467 to 0.486. Average gain 0.027, 95% CI 0.021 to 0.033.",
 };
 
 export const skills = [
@@ -93,9 +95,16 @@ export const skills = [
   },
   {
     group: "LLM & Infra",
-    items: ["Local Inference (Ollama)", "Hugging Face", "Jules API", "Linux VPS Management", "GitHub Actions CI/CD"],
+    items: ["LoRA Fine-Tuning", "PyTorch", "Hugging Face", "Local Inference (Ollama)", "Jules API", "Linux VPS Management", "GitHub Actions CI/CD"],
   },
 ];
+
+export const founder = {
+  title: "Founder",
+  org: "Alfo Tech Industries",
+  period: "Nov 2023 – Present",
+  points: ["Builds AI agents, workflow automation and custom software for businesses.", "Released Vidilearn on npm and Silas Embedding on Hugging Face under the company."],
+};
 
 export const experience = {
   title: "Independent Applied AI Engineer",
@@ -103,7 +112,7 @@ export const experience = {
   period: "2024 – Present",
   place: "Remote",
   points: [
-    "Autonomous multi-agent pipelines running unattended 24/7 on a Linux VPS — content generation, SEO/GEO optimization, automated health checks.",
+    "Autonomous multi-agent pipelines running unattended 24/7 on a Linux VPS: content generation, SEO/GEO optimization, automated health checks.",
     "Agent-run publishing network that generates, audits and syncs technical content across 18+ GitHub repositories.",
     "Open-source MCP-native RAG engine on npm (vidilearn) and a fine-tuned embedding model on Hugging Face (Silas Embedding 0.6B).",
   ],

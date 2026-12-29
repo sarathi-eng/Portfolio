@@ -15,7 +15,19 @@ export function PointerCursor() {
     document.documentElement.classList.add("has-cursor");
     let x = -100, y = -100, s = 1, seen = false, raf = 0, pressT = -1;
     const draw = () => { if (el.current) el.current.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`; };
+    // links and buttons lean towards the mouse and spring back when it leaves
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let held: HTMLElement | null = null;
+    const magnet = (e: PointerEvent) => {
+      const m = calm ? null : ((e.target as Element | null)?.closest?.("[data-magnet]") as HTMLElement | null);
+      if (held && held !== m) held.style.transform = "";
+      held = m;
+      if (!m) return;
+      const r = m.getBoundingClientRect();
+      m.style.transform = `translate3d(${((e.clientX - r.left - r.width / 2) * 0.18).toFixed(1)}px,${((e.clientY - r.top - r.height / 2) * 0.28).toFixed(1)}px,0)`;
+    };
     const move = (e: PointerEvent) => {
+      magnet(e);
       x = e.clientX; y = e.clientY;
       if (el.current) {
         el.current.style.opacity = "1";
