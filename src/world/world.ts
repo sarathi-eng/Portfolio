@@ -4,6 +4,7 @@ import { makeDust, makePortrait, split } from "./portrait";
 import { SCENES, START, STOPS, TOTAL } from "./timeline";
 import { ingest, pinFog, proof, statement } from "./setsA";
 import { bench, find, repos } from "./setsB";
+import { createBubble, type Bubble } from "./bubble";
 import { FACE_X, LINE_Y, abacus, face, silas, years } from "./setsC";
 
 /** Smooth path through keys that never overshoots and comes to rest wherever two keys match. */
@@ -34,6 +35,9 @@ export type World = {
   project: (scene: number, p: P3) => { x: number; y: number; on: boolean };
   pointer: { move: (x: number, y: number) => void; down: (x: number, y: number) => void; up: () => void; leave: () => void };
   dark: (f: number) => number;
+  dpr: () => number;
+  /** phones only: the "swipe up" bubble */
+  bubble: Bubble | null;
   dispose: () => void;
 };
 
@@ -87,6 +91,8 @@ export async function createWorld(canvas: HTMLCanvasElement, opts: { portrait: b
     up() { ptr.down = false; if (touch) want = 0; }, leave() { want = 0; ptr.down = false; },
   };
 
+  const bubble = touch ? createBubble(still) : null;
+
   /* ---------- size and quality ---------- */
   let W = 1, H = 1, quality = 0, slow = 0, seen = 0;
   const ratio = () => { const cap = touch ? 2 : 2, dpr = Math.min(window.devicePixelRatio || 1, cap), px = Math.sqrt((touch ? 1.9e6 : 3.7e6) / (W * H)); return Math.min(dpr, Math.max(1, px)) * [1, 0.82, 0.68, 0.55][quality]; };
@@ -136,14 +142,17 @@ export async function createWorld(canvas: HTMLCanvasElement, opts: { portrait: b
     const L = sets[act].sun; sun.castShadow = !!L && quality < 3;
     if (L) { const cx = clampTo(look, sets[act].group.position); sun.target.position.copy(cx); sun.position.set(cx.x + L.d[0] * 2.4, cx.y + L.d[1] * 2.4, cx.z + L.d[2] * 2.4); const b = sun.shadow.camera; if (b.right !== L.box) { b.left = b.bottom = -L.box; b.right = b.top = L.box; b.updateProjectionMatrix(); } sun.target.updateMatrixWorld(); }
     R.render(S, cam);
+    if (bubble?.visible) { R.autoClear = false; R.render(bubble.scene, bubble.cam); R.autoClear = true; }
   }
   /** shadow box follows the look point in whole steps, so shadows never crawl */
   const cc = V(); const clampTo = (l: THREE.Vector3, q: THREE.Vector3) => cc.set(Math.round(l.x / 2) * 2, q.y, Math.round(l.z / 2) * 2);
 
   /* draw every rest point once while the page is still covered, so nothing uploads mid-scroll */
   R.setPixelRatio(1); R.setSize(160, 100, false);
+  if (bubble) bubble.visible = true; // its shaders too
   const warm = [...STOPS.map((q) => q[0]), 360, START.ingest + 160];
   for (let i = 0; i < warm.length; i++) { render(warm[i], 0, 0); progress(0.68 + (0.32 * (i + 1)) / warm.length); if (i % 2) await new Promise((r) => setTimeout(r, 0)); }
+  if (bubble) bubble.visible = false;
   resize();
-  return { render, resize, project, pointer, dark, dispose: () => { S.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose?.(); }); R.dispose(); } };
+  return { render, resize, project, pointer, dark, bubble, dpr: () => R.getPixelRatio(), dispose: () => { S.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose?.(); }); R.dispose(); } };
 }

@@ -1,6 +1,6 @@
 # Sarathi S, Applied AI Engineer
 
-A scroll-driven 3D film. One orange thread runs through one continuous world; the page scroll moves the camera along it.
+A scroll-driven 3D film. One orange thread runs through one continuous world; the scroll moves the camera along it.
 Scroll down plays it forward, scroll up plays it back. Everything on screen is a function of the scroll position plus the pointer.
 
 - `src/content.ts`: all facts and links (single source; edit here)
@@ -9,7 +9,9 @@ Scroll down plays it forward, scroll up plays it back. Everything on screen is a
 - `src/world/setsA.ts`, `setsB.ts`, `setsC.ts`: the 3D sets, each with its own camera keys and pointer reactions
 - `src/world/portrait.ts`, `face.ts`: the portrait made of digits, and the loose digits along the path
 - `src/world/lib.ts`: materials, 3D text, ropes, easing, springs
-- `src/components/Stage.tsx`: native scroll to playhead, opening, loading, resize
+- `src/world/scroll.ts`: wheel, touch and key input. The page has no scroll height, so a hard flick is capped and cannot run to the end
+- `src/world/bubble.ts`: the "Swipe up" soap bubble on touch screens
+- `src/components/Stage.tsx`: scroll position to playhead, opening, loading, resize
 - `src/components/Captions.tsx`: headline and caption copy, and which corner each one sits in
 - `src/components/TextVersion.tsx`: the same content as plain HTML (screen readers, and browsers without WebGL)
 

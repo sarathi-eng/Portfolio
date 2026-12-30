@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { skills } from "@/content";
-import { Built, Inst, Key, MatName, P3, Rope, Spring, V, ball, clamp, floor, head, hit, lerp, mat, merge, mesh, move, near, out, pop, pts, random, rbox, sample, shapes, sm, text, track, tube, widthOf } from "./lib";
+import { Built, Inst, Key, MatName, P3, Rope, Spring, V, ball, clamp, floor, head, hit, lerp, mat, merge, mesh, move, near, out, pop, pts, random, rbox, sample, shapes, sm, smooth, text, track, tube, widthOf } from "./lib";
 import { makePortrait } from "./portrait";
 
 const K = (f: number, c: P3, l: P3, v: number, fit: number): Key => ({ f, c, l, v, fit });
@@ -53,6 +53,7 @@ export function abacus(p: boolean): Built {
   skills.forEach((grp, gi) => { let row = { g: gi, b: [] as { g: THREE.Group; L: number }[] }, w = 0; const cap = p ? max : max * 0.97; grp.items.forEach((it) => { const b = pill(it, size, gi % 2 === 0); if (w + b.L > cap || (!p && row.b.length === 4)) { rows.push(row); row = { g: gi, b: [] }; w = 0; } row.b.push(b); w += b.L + 0.08; }); rows.push(row); });
   const gapY = p ? 0.67 : 0.95, gapG = p ? 0.42 : 0.28, H = (rows.length - 1) * gapY + 3 * gapG, y = (i: number) => H / 2 - i * gapY - rows[i].g * gapG, fh = H + 1.9;
   [-X, X].forEach((x) => add(mesh(rbox(0.5, fh, 0.9, 0.16), mat("ink"), [B + x, 0, 0]))); [1, -1].forEach((k) => add(mesh(rbox(2 * X + 0.5, 0.42, 0.9, 0.16), mat("ink"), [B, (k * fh) / 2, 0])));
+  const hx = rows.map(() => 0);
   const beads = rows.map((r, i) => { add(mesh(tube(pts([[B - X, y(i), 0], [B, y(i), 0], [B + X, y(i), 0]]), 0.055, 12, 7), mat("orange"), [0, 0, 0], false)); const total = r.b.reduce((a, b) => a + b.L + 0.08, 0); let x = B - X + 0.42; const free = 2 * X - 0.86 - total; const list = r.b.map((b, j) => { x += b.L / 2; const o = { g: b.g, x, L: b.L, j }; x += b.L / 2 + 0.08; b.g.position.set(x, y(i), 0); add(b.g); return o; }); return { list, free, push: new Spring(11, 0.5), y: y(i) }; });
   const ex: P3[] = [[B + X + 0.2, y(rows.length - 1), 0], [B + X + 3, y(rows.length - 1) - 0.1, 0.6], [B + X + 8, -2.4, 1], [B + X + 14, -2, 0]], outR = new Rope(90); outR.set(pts(ex)); add(outR.mesh);
   const f1 = floor(-2.5, 0.2, 40), f2 = floor(-fh / 2 - 0.25, 0.24, 40); f1.position.x = -4; f2.position.x = B + 4; add(f1, f2); const d = V(), XA = V(1, 0, 0);
@@ -66,7 +67,7 @@ export function abacus(p: boolean): Built {
         const h = hit(ptr, group, [0, 0, 1], [0, 0, 0.2]);
         beads.forEach((r, i) => {
           const on = h && Math.abs(h.y - r.y) < gapY * 0.5 && Math.abs(h.x - B) < X ? ptr.k : 0, push = r.push.to(on ? clamp((h!.x - (B - X)) / (2 * X)) * on : 0, dt);
-          let edge = Infinity; for (let j = r.list.length - 1; j >= 0; j--) { const b = r.list[j], a = 92 + (i / rows.length) * 22 + j * 6, k = pop(f, a, a + 32), start = b.x + r.free * (j === r.list.length - 1 ? 1 : 0.35 + ((i * 7 + j * 3) % 5) * 0.12); let x = lerp(Math.min(start, b.x + r.free), b.x, k); if (on && h && b.x > h.x - b.L / 2) x += r.free * 0.55 * clamp(push * 2.2); if (x + b.L / 2 > edge - 0.04) x = edge - 0.04 - b.L / 2; edge = x - b.L / 2; b.g.position.x = x; b.g.rotation.x = (x - b.x) * 0.9; }
+          if (on && h) hx[i] = h.x; let edge = Infinity; for (let j = r.list.length - 1; j >= 0; j--) { const b = r.list[j], a = 92 + (i / rows.length) * 22 + j * 6, k = pop(f, a, a + 32), start = b.x + r.free * (j === r.list.length - 1 ? 1 : 0.35 + ((i * 7 + j * 3) % 5) * 0.12); let x = lerp(Math.min(start, b.x + r.free), b.x, k); x += r.free * 0.55 * clamp(push * 2.2) * smooth(clamp((b.x + b.L / 2 - hx[i]) / 0.8 + 0.5)); if (x + b.L / 2 > edge - 0.04) x = edge - 0.04 - b.L / 2; edge = x - b.L / 2; b.g.position.x = x; b.g.rotation.x = (x - b.x) * 0.9; }
         });
       }
     },
