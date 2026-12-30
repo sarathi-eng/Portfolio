@@ -4,7 +4,7 @@
  */
 type S = { id: string; label: string; dur: number; stops: [number, number][] };
 const LIST: S[] = [
-  { id: "opening", label: "Opening", dur: 380, stops: [[300, 0.5]] },
+  { id: "opening", label: "Opening", dur: 380, stops: [[300, 0.15]] },
   { id: "statement", label: "What I build", dur: 240, stops: [[69, 0.35], [154, 0.3], [206, 0.35]] },
   { id: "proof", label: "Proof", dur: 240, stops: [[56, 0.35], [104, 0.35], [153, 0.35], [208, 0.35]] },
   { id: "ingest", label: "Vidilearn: ingest", dur: 260, stops: [[62, 0.35], [130, 0.2], [228, 0.3]] },
